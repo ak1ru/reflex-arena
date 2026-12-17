@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reflex Arena — v38</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#06182e;color:#fff}
+header{display:flex;gap:18px;align-items:center;justify-content:space-between;padding:14px 20px;background:#0a2a52;border-bottom:3px solid #1e90ff;flex-wrap:wrap}
+h1{margin:0;font-size:24px}h1 span{color:#4db2ff}
+.hud{display:flex;gap:18px;font-size:18px;font-variant-numeric:tabular-nums}.hud b{color:#4db2ff}
+#modes{display:flex;gap:8px;padding:10px 20px;background:#081f3d;flex-wrap:wrap}
+.mode{background:#0a2a52;border:2px solid #1e90ff;color:#fff;border-radius:10px;padding:8px 16px;font-size:15px;font-weight:700;cursor:pointer}
+.mode.on{background:#1e90ff}.mode small{display:block;font-weight:400;opacity:.8;font-size:12px}
+#arena{position:relative;height:calc(100vh - 280px);min-height:400px;overflow:hidden;cursor:none;background:
+ linear-gradient(rgba(77,178,255,.14) 1px,transparent 1px),
+ linear-gradient(90deg,rgba(77,178,255,.14) 1px,transparent 1px),
+ radial-gradient(circle at 50% 40%,#0d3566,#06182e 70%);
+ background-size:72px 72px,72px 72px,100% 100%}
+#arena.wait{background:#7a1f1f}#arena.go{background:#1e7a34}
+#cross{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);pointer-events:none;z-index:5}
+#cross::before,#cross::after{content:'';position:absolute;background:#7CFC00;box-shadow:0 0 4px #000}
+#cross::before{left:12px;top:0;width:2px;height:26px}#cross::after{top:12px;left:0;height:2px;width:26px}
+#cross .dot{position:absolute;left:11px;top:11px;width:4px;height:4px;border-radius:50%;background:#7CFC00}
+.target{position:absolute;border-radius:50%;transform:translate(-50%,-50%);border:4px solid #fff}
+.good{background:radial-gradient(circle,#fff 0 18%,#1e90ff 19% 45%,#fff 46% 62%,#0a5cff 63%)}
+.bad{background:radial-gradient(circle,#ff5a5a 0 55%,#b30000 56%);border-color:#ffb3b3}
+.bad::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;font-size:28px;font-weight:800}
+.pop{position:absolute;transform:translate(-50%,-50%);font-weight:800;pointer-events:none;animation:up .7s forwards;z-index:6}
+@keyframes up{to{transform:translate(-50%,-160%);opacity:0}}
+#big{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;font-weight:800;pointer-events:none;text-align:center;padding:20px;z-index:8;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+#big.count{font-size:150px;color:#ffd54d;animation:pulse .5s ease-out}
+@keyframes pulse{0%{transform:scale(1.5);opacity:.4}100%{transform:scale(1);opacity:1}}
+#countBar{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);width:min(420px,80%);height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;display:none;z-index:8}
+#countFill{height:100%;width:100%;background:#ffd54d;transition:width .1s linear}
+footer{padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+button{background:#1e90ff;color:#fff;border:0;border-radius:8px;padding:10px 22px;font-size:16px;font-weight:700;cursor:pointer}
+button:hover{background:#4db2ff}input[type=text]{padding:9px;border-radius:8px;border:1px solid #4db2ff;background:#0a2a52;color:#fff}
+#msg{font-size:17px}.small{opacity:.8;font-size:13px}
+#modal{position:fixed;inset:0;background:rgba(3,12,24,.72);display:none;place-items:center;z-index:50}
+#modal.show{display:grid}
+.card{background:linear-gradient(160deg,#0d3566,#081f3d);border:2px solid #1e90ff;border-radius:18px;padding:26px 32px;width:min(560px,94vw);text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.6);animation:popIn .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes popIn{0%{transform:scale(.85);opacity:0}100%{transform:scale(1);opacity:1}}
+.card .sub{opacity:.75;font-size:13px;margin-bottom:6px}
+.card .badge{display:inline-block;padding:4px 18px;border:2px solid #ffd54d;border-radius:999px;color:#ffd54d;font-weight:900;letter-spacing:2px;margin:6px 0}
+.card canvas{width:100%;height:80px;background:rgba(255,255,255,.05);border-radius:10px;margin-top:10px}
+.card h2{margin:0 0 4px;font-size:22px;letter-spacing:1px}
+.card .rank{font-size:30px;font-weight:900;color:#ffd54d;letter-spacing:2px}
+.card .bigscore{font-size:56px;font-weight:900;line-height:1.1}
+.card .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.card .stat{background:rgba(255,255,255,.07);border-radius:12px;padding:10px}
+.card .stat b{display:block;font-size:22px;color:#4db2ff}
+.card .stat span{font-size:12px;opacity:.8}
+.card .newbest{color:#ffd54d;font-weight:800}
+.card .btns{display:flex;gap:10px;justify-content:center;margin-top:8px}
+
+header{padding:12px 22px}
+#modes{padding:12px 22px;gap:10px}
+.mode{border-radius:14px;padding:10px 18px;transition:.15s}
+.mode:hover{transform:translateY(-1px)}
+#gearBtn{background:transparent;border:2px solid #1e90ff;border-radius:10px;padding:7px 14px;font-size:15px}
+#panel{display:none;background:#081f3d;border-bottom:2px solid #123a6b;padding:16px 22px}
+#panel.open{display:block}
+#panel .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;max-width:1280px;margin:0 auto}
+#panel h3{margin:0 0 10px;font-size:13px;letter-spacing:2px;color:#4db2ff;text-transform:uppercase}
+#panel label{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px}
+#panel input[type=range]{flex:1;accent-color:#1e90ff}
+#panel select,#panel input[type=number],#panel input[type=text]{background:#0a2a52;color:#fff;border:1px solid #1e90ff;border-radius:8px;padding:6px 8px}
+#settings{display:contents}
+footer{padding:14px 22px;gap:16px}
+#start{font-size:18px;padding:12px 34px;border-radius:12px}
+#arena{height:calc(100vh - 235px)}
+.bad.diamond{border-radius:18%;transform:translate(-50%,-50%) rotate(45deg)}
+.bad.diamond::after{transform:rotate(-45deg)}
+#guide{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 22px;background:#0d3566;border-bottom:2px solid #1e90ff;font-size:14px}
+#guide button{padding:2px 10px;font-size:14px;background:transparent;border:1px solid #4db2ff}
+.progbar{height:8px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;margin:6px auto 2px;max-width:360px}
+#mRankFill{height:100%;background:#ffd54d;width:0%}
+@media(max-width:640px){#modes{flex-wrap:nowrap;overflow-x:auto;padding:8px 12px}.mode{flex:0 0 auto;padding:8px 12px}.hud{font-size:13px;gap:10px}h1{font-size:18px}header{padding:10px 12px}#arena{min-height:320px;height:calc(100vh - 300px)}footer{padding:10px 12px}}
+
+/* home / game views */
+body.home #arena,body.home footer,body.home .hud,body.home #backBtn{display:none}
+body.game #modes{display:none}
+body.home #modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;max-width:1100px;margin:26px auto;padding:0 22px}
+body.home .mode{padding:26px 20px;font-size:20px;text-align:left;border-radius:18px;background:linear-gradient(150deg,#0d3566,#081f3d)}
+body.home .mode small{font-size:14px;margin-top:6px}
+body.home .mode:hover{border-color:#ffd54d;transform:translateY(-3px)}
+#homeTitle{display:none;text-align:center;margin:34px 20px 4px}
+body.home #homeTitle{display:block}
+body.home #homeStats{display:block!important}
+body.home #daily{display:block!important}
+body.home #statsBar{display:block!important}
+body.home #duelBar{display:block!important}
+body.home #challengeBanner.show{display:block!important}
+#homeTitle h2{font-size:34px;margin:0}
+#homeTitle p{opacity:.75;margin:8px 0 0}
+#backBtn{background:transparent;border:2px solid #ff7a7a;color:#ff9a9a;border-radius:10px;padding:7px 14px;font-size:15px}
+#quitModal{position:fixed;inset:0;background:rgba(3,12,24,.72);display:none;place-items:center;z-index:60}
+#quitModal.show{display:grid}
+
+.preview{display:block;width:100%;height:86px;margin-bottom:12px;background:radial-gradient(circle at 50% 40%,#123a6b,#06182e);border-radius:12px;border:1px solid rgba(77,178,255,.35)}
+body.game .preview{display:none}
+
+.target{animation:spawn .18s ease-out}
+@keyframes spawn{from{scale:.3;opacity:.2}to{scale:1;opacity:1}}
+.particle{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:6}
+
+body.skin-gold .target.good{background:radial-gradient(circle,#fff3b0,#ffd54d 55%,#b8860b)}
+body.skin-neon .target.good{background:radial-gradient(circle,#d0ffe8,#00ff9d 55%,#007a4d);box-shadow:0 0 18px #00ff9d}
+body.skin-rose .target.good{background:radial-gradient(circle,#ffe0f0,#ff5fa2 55%,#a1004d)}
+
+#panel .cols{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+#panel .group{background:rgba(13,53,102,.45);border:1px solid rgba(77,178,255,.25);border-radius:14px;padding:14px 16px}
+#panel .group h3{margin-bottom:8px}
+#panel label{justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+#panel label:last-child{border-bottom:none}
+#panel button{border-radius:9px}
+.diffBtn.on{background:#ffd54d;color:#081f3d;font-weight:bold}
+
+#panel .group{overflow:hidden;min-width:0}
+#panel label{flex-wrap:wrap;gap:6px}
+#panel input[type=range]{flex:1 1 70px;min-width:60px}
+#panel select,#panel input[type=text],#panel input[type=number]{max-width:100%;min-width:0}
+#panel .cols{align-items:start}
+</style></head><body class="home">
+<header><h1>REFLEX <span>ARENA</span></h1>
+<button id="backBtn">← <span id="lBack">Menu</span></button>
+<button id="gearBtn">⚙ <span id="lSettings">Settings</span></button>
+<div class="hud"><div>Time <b id="time">60.0</b></div><div>Score <b id="score">0</b></div><div>Combo <b id="combo">×0</b></div><div>Hits <b id="hits">0</b></div><div>Acc <b id="acc">—</b></div><div class="small"><b id="fps">—</b> FPS</div></div></header>
+<div id="homeTitle"><h2 id="homeH">Choose your training</h2><p id="homeP">Pick a mode to enter. Settings ⚙ top-right.</p></div>
+<div id="homeStats" style="display:none;text-align:center;margin:14px 20px 0;font-size:15px"></div>
+<div id="challengeBanner" style="display:none;max-width:1100px;margin:12px auto 0;padding:12px 22px;border:2px solid #ff7a7a;border-radius:14px;text-align:center;font-size:17px"></div>
+<div style="text-align:center;margin:18px 0 26px;opacity:.6" class="small">Reflex Arena v38 · <a href="#" id="helpLink" style="color:#4db2ff">Help</a></div>
+<div id="duelBar" style="display:none;max-width:1100px;margin:12px auto 0;padding:0 22px"><button id="duelBtn" style="width:100%;padding:12px;border-radius:14px;background:linear-gradient(120deg,#3a0d2a,#0d3566);border:2px solid #ff7ad9">⚔ Duel</button></div>
+<div id="statsBar" style="display:none;max-width:1100px;margin:12px auto 0;padding:0 22px"><button id="statsBtn" style="width:100%;padding:12px;border-radius:14px">📊 Stats</button></div>
+<div id="daily" style="display:none;max-width:1100px;margin:16px auto 0;padding:0 22px"></div>
+<div id="modes">
+<button class="mode on" data-m="grid"><span class="modeName">Gridshot</span><small>3 targets · flick speed</small></button>
+<button class="mode" data-m="nine"><span class="modeName">Ninegrid</span><small>3×3 grid · one per cell</small></button>
+<button class="mode" data-m="six"><span class="modeName">Sixshot</span><small>small target · precision</small></button>
+<button class="mode" data-m="track"><span class="modeName">Tracking</span><small>follow the moving target</small></button>
+<button class="mode" data-m="strafe"><span class="modeName">StrafeTrack</span><small>left-right strafing target</small></button>
+<button class="mode" data-m="switch"><span class="modeName">Switching</span><small>fast target switching</small></button>
+<button class="mode" data-m="react"><span class="modeName">Reaction</span><small>click when it turns green</small></button>
+</div>
+<div id="guide"><span id="guideText"></span><button id="guideClose">✕</button></div>
+<div id="panel"><h3 id="hMore" style="display:none">More</h3><div class="cols">
+<div><h3 id="hTrain">Training</h3><div id="settings">
+<label class="small"><span id="lDur">Duration</span> <select id="dur"><option>30</option><option selected>60</option><option>90</option></select>s</label>
+<label class="small"><span id="lTsize">Target size</span> <input id="tsize" type="range" min="0.6" max="1.6" step="0.05" value="1"> <b id="tsizeVal">1.00×</b></label>
+<label class="small"><span id="lCross">Crosshair</span> <input id="chColor" type="color" value="#7cfc00"> <input id="chSize" type="range" min="14" max="44" step="2" value="26"></label>
+<label class="small">DPI <input id="dpi" type="number" value="800" step="50" style="width:70px"> <span id="cm360"></span></label>
+<label class="small"><input id="sound" type="checkbox" checked> <span id="lSound">Sound</span></label>
+<label class="small"><input id="hitmark" type="checkbox" checked> <span id="lHit">Hitmarker</span></label>
+<label class="small">FOV <input id="fov" type="range" min="70" max="120" step="1" value="103"> <b id="fovVal">103°</b></label>
+<label class="small"><span id="lSensX">Sens X</span> <input id="sensX" type="range" min="0.5" max="1.5" step="0.01" value="1"> <span id="lSensY">Y</span> <input id="sensY" type="range" min="0.5" max="1.5" step="0.01" value="1"></label>
+<label class="small"><span id="lGap">CH gap</span> <input id="chGap" type="range" min="0" max="12" step="1" value="4"> <span id="lOp">opacity</span> <input id="chOp" type="range" min="0.2" max="1" step="0.05" value="1"> <input id="chOutline" type="checkbox" checked> <span id="lOutline">outline</span></label>
+<label class="small"><span id="lChType">Type</span>
+<select id="chType"><option value="cross">Cross</option><option value="dot">Dot</option>
+<option value="circle">Circle</option><option value="crossdot">Cross + Dot</option></select></label>
+<label class="small"><span id="lChThick">Thickness</span> <input id="chThick" type="range" min="1" max="10" step="1" value="2">
+<span id="lChLen">Length</span> <input id="chLen" type="range" min="4" max="40" step="1" value="13"></label>
+<label class="small"><span id="lDotSize">Dot size</span> <input id="dotSize" type="range" min="2" max="12" step="1" value="4"></label>
+<label class="small"><span id="lTheme">Theme</span> <select id="theme"><option value="grid">Grid</option><option value="dark">Dark</option><option value="solid">Solid</option><option value="light">Light</option></select></label>
+<label class="small"><input id="adaptive" type="checkbox"> <span id="lAdapt">Adaptive difficulty</span></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+<label class="small"><span id="lDiff">Difficulty</span></label>
+<div style="display:flex;gap:8px;margin:8px 0">
+<button class="diffBtn" id="diffEasy" data-d="easy" style="padding:8px 12px;font-size:13px">Easy</button>
+<button class="diffBtn" id="diffStd" data-d="normal" style="padding:8px 12px;font-size:13px">Normal</button>
+<button class="diffBtn" id="diffHard" data-d="hard" style="padding:8px 12px;font-size:13px">Hard</button>
+<button class="diffBtn" id="diffPro" data-d="pro" style="padding:8px 12px;font-size:13px">Pro</button></div>
+<button id="exportBtn" style="padding:8px 12px;font-size:13px">Export data</button>
+<button id="importBtn" style="padding:8px 12px;font-size:13px">Import</button>
+<button id="resetBtn" style="padding:8px 12px;font-size:13px;background:#7a1f1f">Reset records</button>
+<input id="importFile" type="file" accept=".json" style="display:none"></div>
+<button id="playlistBtn" style="padding:8px 14px;font-size:14px">▶ Warm-up playlist</button>
+<label class="small"><span id="lVol">Volume</span> <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+<div style="display:flex;gap:8px;margin:8px 0;align-items:center">
+<input id="chCode" type="text" placeholder="RA-CH-..." style="flex:1">
+<button id="chCopy" style="padding:8px 12px;font-size:13px">Copy code</button>
+<button id="chApply" style="padding:8px 12px;font-size:13px">Apply</button></div>
+<label class="small"><input id="zen" type="checkbox"> <span id="lZen">Zen (no timer)</span></label>
+<label class="small"><span id="lSkin">Target skin</span>
+<select id="skin"><option value="">Classic blue</option><option value="skin-gold">Gold</option>
+<option value="skin-neon">Neon</option><option value="skin-rose">Rose</option></select></label>
+<label class="small"><input id="voice" type="checkbox"> <span id="lVoice">Voice coach</span></label>
+<label class="small"><input id="bgm" type="checkbox"> <span id="lBgm">Music</span></label>
+<label class="small"><input id="cb" type="checkbox"> <span id="lCb">Colorblind decoys (diamond)</span></label>
+<div class="small" id="lKeys"></div>
+</div></div>
+<div><h3 id="hSens">Sensitivity</h3><div id="sensGroup"></div></div>
+<div><h3 id="hCross">Crosshair &amp; View</h3><div id="crossGroup"></div></div>
+</div></div>
+<div id="arena"><div id="pace" style="position:absolute;left:0;top:0;height:5px;background:#ffd54d;width:0%;z-index:7"></div><div id="cross"><div class="dot"></div></div><div id="big"></div><div id="countBar"><div id="countFill"></div></div></div>
+<footer><button id="start">Start 60s</button><button id="pauseBtn" disabled>Pause (P)</button><button id="fullBtn">Fullscreen (F)</button><button id="copyBtn" style="display:none">Copy result</button><span id="msg">Pick a mode, hit Start. Mouse locks in; hold right mouse to ADS.</span>
+<label class="small"><span id="lSens">Sensitivity</span> <input id="sens" type="range" min="0.01" max="3" step="0.01" value="1"> <b id="sensVal">1.00</b></label>
+<label class="small"><span id="lAds">ADS ×</span> <input id="ads" type="range" min="0.01" max="1.5" step="0.01" value="0.7"> <b id="adsVal">0.70</b></label>
+<label class="small"><span id="presetLabel">Game preset</span>
+<select id="game" style="padding:8px;border-radius:8px;background:#0a2a52;color:#fff;border:1px solid #4db2ff">
+<option value="">Custom</option>
+<option value="ow">Overwatch 2</option><option value="val">VALORANT</option>
+<option value="apex">Apex Legends</option><option value="cs2">CS2</option>
+<option value="pubg">PUBG</option><option value="arc">ARC Raiders</option>
+<option value="delta">Delta Force 三角洲</option><option value="fort">Fortnite</option>
+<option value="r6">Rainbow Six Siege</option><option value="cod">Call of Duty</option>
+<option value="halo">Halo Infinite</option><option value="tf2">Team Fortress 2</option>
+<option value="quake">Quake / Diabotical</option><option value="destiny">Destiny 2</option>
+</select></label>
+<label class="small"><span id="gsensLabel">In-game sens</span>
+<input id="gsensRange" type="range" min="0.01" max="100" step="0.01" value="5"> <input id="gsens" type="number" step="0.01" min="0" style="width:80px;padding:8px;border-radius:8px;background:#0a2a52;color:#fff;border:1px solid #4db2ff"> <b id="gunit"></b></label>
+<select id="lang" style="padding:8px;border-radius:8px;background:#0a2a52;color:#fff;border:1px solid #4db2ff">
+<option value="en">English</option><option value="zh">中文</option><option value="ja">日本語</option>
+<option value="ko">한국어</option><option value="es">Español</option><option value="fr">Français</option>
+<option value="de">Deutsch</option><option value="pt">Português</option><option value="ru">Русский</option>
+<option value="it">Italiano</option><option value="ar">العربية</option><option value="hi">हिन्दी</option>
+</select>
+<input id="name" type="text" placeholder="Name for leaderboard" maxlength="16"><span class="small" id="board"></span></footer>
+<div style="padding:0 20px 16px"><canvas id="chart" width="720" height="110" style="max-width:100%;background:#081f3d;border-radius:10px"></canvas></div>
+<div id="modal"><div class="card">
+<h2 id="mTitle">Results</h2><div class="sub" id="mSub"></div><div class="badge" id="mRank"></div>
+<div class="bigscore" id="mScore">0</div><div class="newbest" id="mNew"></div><div class="small" id="mRankProg"></div><div class="progbar"><div id="mRankFill"></div></div>
+<div class="grid">
+<div class="stat"><b id="mAcc">—</b><span id="mAccL">Accuracy</span></div>
+<div class="stat"><b id="mHits">0</b><span id="mHitsL">Hits</span></div>
+<div class="stat"><b id="mAvg">—</b><span id="mAvgL">Avg reaction</span></div>
+<div class="stat"><b id="mFast">—</b><span id="mFastL">Fastest</span></div>
+<div class="stat"><b id="mDelta">—</b><span id="mDeltaL">vs last</span></div>
+<div class="stat"><b id="mBest">0</b><span id="mBestL">Best</span></div>
+</div>
+<div id="mAnalysis" class="small" style="margin:6px 0"></div><canvas id="mRadar" width="280" height="240" style="width:280px;height:240px;background:none;margin:4px auto"></canvas>
+<div class="small" id="mRadarLegend"></div>
+<canvas id="mHeat" width="320" height="120" style="width:320px;height:120px;background:#06182e;margin:6px auto"></canvas>
+<div class="small" id="mHeatCap"></div>
+<div class="small" id="mAch" style="color:#ffd54d;font-weight:bold"></div>
+<canvas id="mChart" width="500" height="80"></canvas>
+<div class="btns"><button id="mAgain">Play again</button><button id="mNext" style="display:none">Next</button><button id="mCopy">Copy</button><button id="mImg">Save image</button><button id="mChallenge">Challenge link</button><button id="mReplay">Replay</button><button id="mClose">Close</button><button id="mMenu">Menu</button></div>
+</div></div>
+<div id="quitModal"><div class="card"><h2 id="qTitle">Quit this run?</h2>
+<p class="small" id="qText">Progress in this run will be lost.</p>
+<div class="btns"><button id="qYes">Quit</button><button id="qNo">Keep playing</button></div></div></div>
+<div id="statsModal" style="position:fixed;inset:0;background:rgba(3,12,24,.72);display:none;place-items:center;z-index:60">
+<div class="card" style="max-width:560px;width:92%"><h2 id="statsTitle">Stats</h2>
+<div id="statsBody" style="text-align:left;line-height:2;font-size:15px"></div>
+<div id="coachPlan" style="text-align:left;line-height:1.9;font-size:14px;margin-top:10px;color:#9fd0ff"></div>
+<div class="btns"><button id="statsClose">Close</button></div></div></div>
+<div id="wizard" style="position:fixed;inset:0;background:rgba(3,12,24,.8);display:none;place-items:center;z-index:70">
+<div class="card" style="max-width:480px;width:92%;text-align:center">
+<div style="font-size:44px" id="wizIcon">🎯</div>
+<h2 id="wizTitle">Welcome</h2><p id="wizText" style="line-height:1.8"></p>
+<div class="small" id="wizStep"></div>
+<div class="btns"><button id="wizSkip">Skip</button><button id="wizNext">Next</button></div>
+</div></div>
+<script>
+const arena=document.getElementById('arena'),$=id=>document.getElementById(id);
+let DUR=60,adaptScale=1,clickDists=[],playlist=null,mode='grid',playing=false,score=0,combo=0,hits=0,shots=0,reactions=[],endAt=0,tickTimer=null,raf=null;
+let finished=false,cx=0,cy=0,adsDown=false,trackT=null,reactState=null,reactTimer=null,paused=false,pauseAt=0,counting=false;
+const AC=window.AudioContext?new AudioContext():null;
+function beep(f,d=.08,type='sine'){if(!AC||!$('sound').checked)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.15*(+$('vol').value),AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+function hud(){$('score').textContent=Math.round(score);$('combo').textContent='×'+combo;$('hits').textContent=hits;
+  $('acc').textContent=shots?Math.round(hits/shots*100)+'%':'—'}
+function pop(x,y,text,color){const p=document.createElement('div');p.className='pop';p.textContent=text;p.style.left=x+'px';p.style.top=y+'px';p.style.color=color;arena.appendChild(p);setTimeout(()=>p.remove(),700)}
+const sensEl=$('sens'),adsEl=$('ads');
+sensEl.value=localStorage.getItem('raSens')||1;adsEl.value=localStorage.getItem('raAds')||0.7;
+function sensUI(){$('sensVal').textContent=(+sensEl.value).toFixed(2);$('adsVal').textContent=(+adsEl.value).toFixed(2);localStorage.setItem('raSens',sensEl.value);localStorage.setItem('raAds',adsEl.value)}
+sensEl.oninput=adsEl.oninput=sensUI;sensUI();
+function placeCross(){$('cross').style.left=cx+'px';$('cross').style.top=cy+'px'}
+document.addEventListener('mousemove',e=>{if(!playing||paused)return;
+  if(document.pointerLockElement===arena){const m=(+sensEl.value)*(adsDown?+adsEl.value:1);
+    cx=Math.max(0,Math.min(arena.clientWidth,cx+e.movementX*m*(+$('sensX').value)));
+    cy=Math.max(0,Math.min(arena.clientHeight,cy+e.movementY*m*(+$('sensY').value)));}
+  else{const r=arena.getBoundingClientRect();cx=e.clientX-r.left;cy=e.clientY-r.top}
+  placeCross()});
+arena.addEventListener('contextmenu',e=>e.preventDefault());
+arena.addEventListener('mousedown',e=>{
+  if(e.button===2){adsDown=true;arena.style.transform='scale(1.12)';arena.style.transformOrigin=(cx/arena.clientWidth*100)+'% '+(cy/arena.clientHeight*100)+'%'}
+  if(e.button===0&&playing&&!paused&&!counting)shoot()});
+arena.addEventListener('touchstart',e=>{if(!playing||paused||counting)return;e.preventDefault();const t=e.touches[0],r=arena.getBoundingClientRect();cx=t.clientX-r.left;cy=t.clientY-r.top;placeCross();shoot()},{passive:false});
+document.addEventListener('mouseup',e=>{if(e.button===2){adsDown=false;arena.style.transform=''}});
+function enterGame(){document.body.className='game'}
+function goHome(){document.body.className='home';playlist=null}
+$('backBtn').onclick=()=>{if(playing||counting){$('quitModal').classList.add('show')}else goHome()};
+$('qNo').onclick=()=>$('quitModal').classList.remove('show');
+$('qYes').onclick=()=>{$('quitModal').classList.remove('show');
+  playing=false;paused=false;counting=false;clearInterval(tickTimer);cancelAnimationFrame(raf);clearTimeout(reactTimer);
+  document.exitPointerLock&&document.exitPointerLock();
+  arena.querySelectorAll('.target,.pop').forEach(e=>e.remove());$('big').textContent='';$('big').className='';
+  $('countBar').style.display='none';goHome()};
+document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{if(playing)return;mode=b.dataset.m;enterGame();
+  document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x===b));finished=false;showBoard();drawChart();updateStart();
+  $('msg').textContent={grid:L().gridMsg,nine:L().nineMsg,six:L().sixMsg,track:L().trackMsg,strafe:L().strafeMsg,switch:L().switchMsg,react:L().reactMsg}[mode]});
+function prog(){return Math.min(1,(DUR-(endAt-Date.now())/1000)/DUR)}
+function spawn(){
+  if(!playing)return;
+  const p=prog();
+  const size=Math.round((mode==='six'||mode==='switch'?44-p*14:84-p*30)*(+$('tsize').value)*(103/(+$('fov').value))*(adaptiveOn?adaptScale:1));
+  const bad=mode==='grid'&&Math.random()<0.18;
+  const t=document.createElement('div');t.className='target '+(bad?'bad':'good')+(bad&&$('cb').checked?' diamond':'');
+  t.style.width=t.style.height=size+'px';
+  let x,y,ci,cj;
+  if(mode==='nine'){
+    const gw=Math.min(arena.clientWidth,arena.clientHeight*1.4),gh=Math.min(arena.clientHeight,gw/1.4);
+    const ox=(arena.clientWidth-gw)/2,oy=(arena.clientHeight-gh)/2;
+    const taken=new Set([...arena.querySelectorAll('.target')].map(e=>e.dataset.cell));
+    let tries=0;do{ci=Math.floor(Math.random()*3);cj=Math.floor(Math.random()*3);tries++}while((taken.has(ci+','+cj)||Math.hypot(ox+gw*(ci+0.5)/3-cx,oy+gh*(cj+0.5)/3-cy)<90)&&tries<20);
+    x=ox+gw*(ci+0.5)/3;y=oy+gh*(cj+0.5)/3;
+  }else{
+    const cell=72;
+    const cols=Math.max(1,Math.floor((arena.clientWidth-size)/cell)),rows=Math.max(1,Math.floor((arena.clientHeight-size)/cell));
+    const taken=new Set([...arena.querySelectorAll('.target')].map(e=>e.dataset.cell));
+    let tries=0;
+    do{ci=Math.floor(Math.random()*(cols+1));cj=Math.floor(Math.random()*(rows+1));tries++}while((taken.has(ci+','+cj)||Math.hypot(size/2+ci*cell-cx,size/2+cj*cell-cy)<90)&&tries<20);
+    x=size/2+ci*cell;y=size/2+cj*cell;
+  }
+  t.style.left=x+'px';t.style.top=y+'px';
+  t.dataset.cell=ci+','+cj;t.dataset.x=x;t.dataset.y=y;t.dataset.r=size/2;t.dataset.bad=bad?1:0;t.dataset.born=performance.now();
+  arena.appendChild(t);
+  (function expire(){setTimeout(()=>{if(!t.isConnected||!playing)return;if(paused)return expire();t.remove();spawn()},bad?1400:5000)})();
+}
+function shoot(){if(paused||counting)return;
+  if(mode==='react')return reactClick();
+  shots++;
+  if(mode==='track'||mode==='strafe')return;
+  let best=null,bd=1e9;
+  arena.querySelectorAll('.target').forEach(t=>{const d=Math.hypot(cx-+t.dataset.x,cy-+t.dataset.y);
+    if(d<=+t.dataset.r&&d<bd){bd=d;best=t}});
+  let nd=1e9;arena.querySelectorAll('.target').forEach(t=>{nd=Math.min(nd,Math.hypot(cx-+t.dataset.x,cy-+t.dataset.y))});clickDists.push(nd);clickPts.push([cx/arena.clientWidth,cy/arena.clientHeight,!!best]);
+  if(!best){combo=0;beep(220,.06,'triangle');pop(cx,cy,'✕','rgba(255,255,255,.55)');if(adaptiveOn)adaptScale=Math.min(1.4,adaptScale*1.03);hud();return}
+  const x=+best.dataset.x,y=+best.dataset.y,rt=Math.round(performance.now()-+best.dataset.born);
+  if(best.dataset.bad==='1'){score=Math.max(0,score-150);combo=0;beep(160,.15,'sawtooth');pop(x,y,'-150','#ff7a7a')}
+  else{combo++;hits++;reactions.push(rt);
+    const base=mode==='six'?160:100;
+    const pts=base+Math.max(0,Math.round((900-rt)/6))+Math.min(100,(combo-1)*10);
+    score+=pts;(function(){for(let i=0;i<10;i++){const p=document.createElement('div');p.className='particle';
+  p.style.background=i%2?'#ffd54d':'#4db2ff';p.style.left=cx+'px';p.style.top=cy+'px';arena.appendChild(p);
+  const a=Math.random()*Math.PI*2,d=30+Math.random()*50;
+  p.animate([{transform:'translate(-50%,-50%)',opacity:1},
+    {transform:`translate(${Math.cos(a)*d-3}px,${Math.sin(a)*d-3}px)`,opacity:0}],
+    {duration:420,easing:'ease-out'}).onfinish=()=>p.remove()}})();
+  if(combo>0&&combo%10===0)pop(arena.clientWidth/2,80,combo+' COMBO!','#ffd54d');beep(520+Math.min(combo,12)*35,.07);pop(x,y,'+'+pts,'#7ec8ff');if($('hitmark').checked)pop(cx,cy,'✕','#ffffff')}
+  best.remove();if(adaptiveOn&&combo%5===0)adaptScale=Math.max(0.6,adaptScale*0.97);hud();spawn();
+}
+function startTrack(){
+  const size=Math.round(64*(+$('tsize').value)),t=document.createElement('div');t.className='target good';
+  t.style.width=t.style.height=size+'px';arena.appendChild(t);
+  let x=arena.clientWidth/2,y=arena.clientHeight/2,vx=260,vy=180,last=performance.now(),onMs=0;
+  trackT={el:t};
+  function frame(now){if(!playing||(mode!=='track'&&mode!=='strafe'))return;if(paused||counting){last=now;raf=requestAnimationFrame(frame);return}
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    const p=prog(),sp=1+p*0.9;
+    x+=vx*sp*dt;if(mode==='strafe'){y=arena.clientHeight/2;if(Math.random()<dt*1.6)vx=-vx*(0.8+Math.random()*0.6)}else y+=vy*sp*dt;
+    if(x<size/2||x>arena.clientWidth-size/2){vx*=-1;x=Math.max(size/2,Math.min(arena.clientWidth-size/2,x))}
+    if(y<size/2||y>arena.clientHeight-size/2){vy*=-1;y=Math.max(size/2,Math.min(arena.clientHeight-size/2,y))}
+    if(Math.random()<dt*0.7){const a=Math.random()*Math.PI*2,s=240+Math.random()*160;vx=Math.cos(a)*s;vy=Math.sin(a)*s}
+    t.style.left=x+'px';t.style.top=y+'px';
+    shots+=dt*10;if(Math.hypot(cx-x,cy-y)<=size/2){score+=dt*120;onMs+=dt*1000;hits=Math.round(onMs/100)}
+    hud();raf=requestAnimationFrame(frame)}
+  raf=requestAnimationFrame(frame);
+}
+function reactRound(){
+  if(!playing)return;
+  arena.className='wait';$('big').textContent=L().wait;reactState='wait';
+  reactTimer=setTimeout(()=>{if(!playing)return;arena.className='go';$('big').textContent=L().click;reactState=performance.now();beep(880,.1)},1200+Math.random()*2800);
+}
+function reactClick(){
+  if(reactState==='wait'){clearTimeout(reactTimer);$('big').textContent=L().soon;beep(160,.15,'sawtooth');
+    reactions.push(0);reactState=null;setTimeout(nextReact,900);return}
+  if(typeof reactState==='number'){const rt=Math.round(performance.now()-reactState);
+    reactions.push(rt);hits++;score+=Math.max(0,600-rt);beep(1046,.12);
+    $('big').textContent=rt+' ms';arena.className='';reactState=null;hud();setTimeout(nextReact,900)}
+}
+function nextReact(){if(!playing)return;
+  if(reactions.length>=5)return finish();
+  $('big').textContent=(reactions.length+1)+' / 5 · '+L().rounds;setTimeout(reactRound,700)}
+function rating(s){return s>=6500?'CHALLENGER':s>=5000?'MASTER':s>=3800?'DIAMOND':s>=2700?'PLATINUM':s>=1700?'GOLD':s>=900?'SILVER':'BRONZE'}
+function boardKey(){return 'reflexArenaBoard_'+mode}
+function showBoard(){const b=JSON.parse(localStorage.getItem(boardKey())||'[]');
+  $('board').textContent=b.length?L()[mode]+' '+L().top+': '+b.map(r=>r.name+' '+r.score).join(' · '):''}
+function finish(){playing=false;finished=true;paused=false;counting=false;$('pauseBtn').disabled=true;$('pauseBtn').textContent=L().pause+' (P)';$('copyBtn').style.display='';clearInterval(tickTimer);cancelAnimationFrame(raf);clearTimeout(reactTimer);
+  document.exitPointerLock&&document.exitPointerLock();
+  arena.querySelectorAll('.target,.pop').forEach(e=>e.remove());arena.className='';$('big').textContent='';
+  $('time').textContent='0.0';
+  const valid=reactions.filter(r=>r>0);
+  const avg=valid.length?Math.round(valid.reduce((a,b)=>a+b,0)/valid.length):0;
+  const best=valid.length?Math.min(...valid):0;
+  score=Math.round(score);
+  const acc=shots?Math.round(hits/shots*100):0;
+  const lastKey='reflexArenaLast_'+mode,bestKey='reflexArenaBest_'+mode;
+  const last=+localStorage.getItem(lastKey)||null,prevBest=+localStorage.getItem(bestKey)||0;
+  const isBest=score>prevBest;
+  if(isBest)localStorage.setItem(bestKey,score);
+  localStorage.setItem(lastKey,score);
+  const hist=JSON.parse(localStorage.getItem('reflexArenaHist_'+mode)||'[]');
+  hist.push(score);localStorage.setItem('reflexArenaHist_'+mode,JSON.stringify(hist.slice(-20)));
+  drawChart();
+  const delta=last===null?'':` · ${L().vsLast} ${score-last>=0?'+':''}${score-last}`;
+  $('msg').textContent=(mode==='react'
+    ?`${L().react} · ${L().avgR} ${avg}ms · ${L().fastR} ${best}ms · ${L().score} ${score} · ${rating(score)}`
+    :`${L().score} ${score} · ${rating(score)} · ${L().acc} ${acc}% · ${L().avgR} ${avg}ms · ${L().fastR} ${best}ms`)
+    +delta+` · ${L().best} ${Math.max(prevBest,score)}${isBest?' ★ '+L().newBest:''}`;
+  beep(880,.25);setTimeout(()=>beep(1174,.3),180);
+  const name=($('name').value||'PLAYER').trim().toUpperCase();
+  const board=JSON.parse(localStorage.getItem(boardKey())||'[]');
+  board.push({name,score});board.sort((a,b)=>b.score-a.score);
+  localStorage.setItem(boardKey(),JSON.stringify(board.slice(0,5)));showBoard();
+  $('start').textContent=L().again;
+  $('mTitle').textContent=L().results;
+  $('mSub').textContent=L()[mode]+' · '+(mode==='react'?L().rounds:DUR+'s')+' · '+new Date().toLocaleString();
+  $('mCopy').textContent=L().copy;$('mImg').textContent=L().saveImg;$('mChallenge').textContent=L().challenge;$('mReplay').textContent=L().replay;
+  (function(){const cv=$('mChart'),ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+    const h=JSON.parse(localStorage.getItem('reflexArenaHist_'+mode)||'[]');
+    if(h.length<2)return;const max=Math.max(...h)*1.1;
+    ctx.strokeStyle='#4db2ff';ctx.lineWidth=2.5;ctx.beginPath();
+    h.forEach((v,i)=>{const x=14+i*(cv.width-28)/(h.length-1),y=cv.height-10-(v/max)*(cv.height-24);
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+    ctx.stroke();
+    const lx=cv.width-14,ly=cv.height-10-(h[h.length-1]/max)*(cv.height-24);
+    ctx.fillStyle='#ffd54d';ctx.beginPath();ctx.arc(lx,ly,5,0,7);ctx.fill()})();
+  $('mRank').textContent=rating(score);$('mScore').textContent=score;
+  (function(){const tiers=[[0,'BRONZE'],[900,'SILVER'],[1700,'GOLD'],[2700,'PLATINUM'],[3800,'DIAMOND'],[5000,'MASTER'],[6500,'CHALLENGER']];
+    let i=tiers.length-1;while(i>0&&score<tiers[i][0])i--;
+    if(i===tiers.length-1){$('mRankProg').textContent=L().topRank;$('mRankFill').style.width='100%'}
+    else{const lo=tiers[i][0],hi=tiers[i+1][0];
+      $('mRankProg').textContent=L().toNext.replace('{n}',hi-score).replace('{r}',tiers[i+1][1]);
+      $('mRankFill').style.width=Math.round((score-lo)/(hi-lo)*100)+'%'}})();
+  $('mNew').textContent=isBest?'★ '+L().newBest:'';
+  $('mAcc').textContent=acc+'%';$('mAccL').textContent=L().acc;
+  $('mHits').textContent=hits;$('mHitsL').textContent=L().hits;
+  $('mAvg').textContent=avg?avg+'ms':'—';$('mAvgL').textContent=L().avgR;
+  $('mFast').textContent=best?best+'ms':'—';$('mFastL').textContent=L().fastR;
+  $('mDelta').textContent=last===null?'—':(score-last>=0?'+':'')+(score-last);$('mDeltaL').textContent=L().vsLast;
+  $('mBest').textContent=Math.max(prevBest,score);$('mBestL').textContent=L().best;
+  $('mAgain').textContent=L().again;$('mClose').textContent=L().close;
+  const avgDist=clickDists.length?Math.round(clickDists.reduce((a,b)=>a+b,0)/clickDists.length):0;
+  (function(){const cv=$('mRadar'),c=cv.getContext('2d');c.clearRect(0,0,280,240);
+    const dims=[[L().acc,Math.min(1,acc/100)],[L().speed,avg?Math.max(0,Math.min(1,(900-avg)/700)):0],
+      [L().hits,Math.min(1,hits/60)],[L().combo,Math.min(1,combo/20)],
+      [L().score,Math.min(1,score/6500)]];
+    const cur=dims.map(d=>d[1]);
+    const lastDims=JSON.parse(localStorage.getItem('reflexArenaRadarLast_'+mode)||'null');
+    const bestDims=JSON.parse(localStorage.getItem('reflexArenaRadarBest_'+mode)||'null');
+    const cx0=140,cy0=118,R=78;
+    c.strokeStyle='rgba(77,178,255,.35)';c.fillStyle='rgba(159,208,255,.9)';c.font='12px system-ui';c.textAlign='center';
+    for(let ring=1;ring<=4;ring++){c.beginPath();
+      dims.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/5,r=R*ring/4;
+        const x=cx0+Math.cos(a)*r,y=cy0+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y)});
+      c.closePath();c.stroke()}
+    dims.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/5;
+      c.beginPath();c.moveTo(cx0,cy0);c.lineTo(cx0+Math.cos(a)*R,cy0+Math.sin(a)*R);c.stroke();
+      c.fillText(d[0],cx0+Math.cos(a)*(R+18),cy0+Math.sin(a)*(R+14)+4)});
+    c.beginPath();
+    dims.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/5,r=R*Math.max(0.05,d[1]);
+      const x=cx0+Math.cos(a)*r,y=cy0+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y)});
+    c.closePath();c.fillStyle='rgba(30,144,255,.45)';c.fill();
+    c.strokeStyle='#4db2ff';c.lineWidth=2;c.stroke();
+    const poly=(vals,stroke,fill)=>{if(!vals)return;c.beginPath();
+      vals.forEach((v,i)=>{const a=-Math.PI/2+i*2*Math.PI/5,r=R*Math.max(0.05,v);
+        const x=cx0+Math.cos(a)*r,y=cy0+Math.sin(a)*r;i?c.lineTo(x,y):c.moveTo(x,y)});
+      c.closePath();if(fill){c.fillStyle=fill;c.fill()}c.strokeStyle=stroke;c.lineWidth=2;c.stroke()};
+    poly(bestDims,'#ffd54d','rgba(255,213,77,.12)');
+    poly(lastDims,'rgba(200,200,200,.8)',null);
+    $('mRadarLegend').innerHTML='<span style="color:#4db2ff">■</span> '+L().thisRun+
+      (lastDims?' · <span style="color:#c8c8c8">■</span> '+L().lastRun:'')+
+      (bestDims?' · <span style="color:#ffd54d">■</span> '+L().bestRun:'');
+    localStorage.setItem('reflexArenaRadarLast_'+mode,JSON.stringify(cur));
+    if(!bestDims||score>=(+localStorage.getItem('reflexArenaBest_'+mode)||0))
+      localStorage.setItem('reflexArenaRadarBest_'+mode,JSON.stringify(cur));
+    dims.forEach((d,i)=>{const a=-Math.PI/2+i*2*Math.PI/5,r=R*Math.max(0.05,d[1]);
+      c.fillStyle='#ffd54d';c.beginPath();c.arc(cx0+Math.cos(a)*r,cy0+Math.sin(a)*r,3.5,0,7);c.fill()})})();
+  (function(){const cv=$('mHeat'),c=cv.getContext('2d');c.clearRect(0,0,320,120);
+    c.strokeStyle='rgba(77,178,255,.3)';c.strokeRect(1,1,318,118);
+    c.beginPath();c.moveTo(160,0);c.lineTo(160,120);c.moveTo(0,60);c.lineTo(320,60);c.stroke();
+    clickPts.forEach(p=>{c.fillStyle=p[2]?'rgba(80,255,140,.85)':'rgba(255,90,90,.85)';
+      c.beginPath();c.arc(p[0]*320,p[1]*120,3,0,7);c.fill()});
+    $('mHeatCap').textContent=L().heatCap})();
+  $('mAnalysis').textContent=L().analysis+': '+L().avgDist+' '+avgDist+'px · '+(acc>=85?L().tipGood:acc>=65?L().tipMid:L().tipLow);
+  $('modal').classList.add('show');
+  (function(){const today=new Date().toDateString();
+    let days=JSON.parse(localStorage.getItem('reflexArenaDays')||'[]');
+    if(!days.includes(today)){days.push(today);localStorage.setItem('reflexArenaDays',JSON.stringify(days.slice(-60)))}
+    refreshHomeStats()})();
+  (function(){const A=[['first','First run','第一局'],['s1000','1000 pts','1000分'],['s3000','3000 pts','3000分'],
+      ['acc90','90% accuracy','命中率90%'],['combo20','20 combo','20连击'],['react200','200ms reaction','反应200ms']];
+    const got=JSON.parse(localStorage.getItem('reflexArenaAch')||'[]');const fresh=[];
+    const cond={first:true,s1000:score>=1000,s3000:score>=3000,acc90:acc>=90,combo20:combo>=20,react200:(reactions.length&&Math.min(...reactions)<=200)};
+    A.forEach(a=>{if(cond[a[0]]&&!got.includes(a[0])){got.push(a[0]);fresh.push(a)}});
+    localStorage.setItem('reflexArenaAch',JSON.stringify(got));
+    $('mAch').textContent=fresh.length?('🏆 '+L().newAch+': '+fresh.map(a=>lang==='zh'?a[2]:a[1]).join(' · ')):''})();
+  (function(){const goal=+localStorage.getItem('reflexArenaDailyGoal')||0;
+    if(goal&&score>=goal){localStorage.setItem('reflexArenaDaily',new Date().toDateString());
+      $('mAch').textContent=(($('mAch').textContent||'')+' 📅 '+L().dailyDone).trim()}})();
+  if(duel&&duel.p1===null){duel.p1=score;
+    $('mAch').textContent=(($('mAch').textContent||'')+' ⚔ P1='+score+' · '+L().duelP2).trim()}
+  else if(duel&&duel.p1!==null){const winner=duel.p1>score?'P1':duel.p1<score?'P2':'=';
+    $('mAch').textContent='⚔ P1 '+duel.p1+' : P2 '+score+' → '+(winner==='='?L().duelDraw:winner+' '+L().duelWin);
+    duel=null}
+  if($('voice').checked&&window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(L().voiceLine+' '+score);
+    u.lang=lang==='zh'?'zh-CN':lang;u.rate=1.05;speechSynthesis.speak(u)}
+  $('mNext').style.display=(playlist&&playlist.length)?'':'none';
+  if(playlist&&playlist.length)$('mNext').textContent=L().nextMode+' → '+L()[playlist[0]]}
+function begin(){finished=false;score=combo=hits=shots=0;reactions=[];clickDists=[];clickPts=[];adaptScale=1;arena.querySelectorAll('.target,.pop').forEach(e=>e.remove());
+  arena.className='';$('big').textContent='';hud();playing=true;paused=false;$('copyBtn').style.display='none';
+  $('pauseBtn').disabled=(mode==='react');$('pauseBtn').textContent=L().pause+' (P)';
+  cx=arena.clientWidth/2;cy=arena.clientHeight/2;placeCross();
+  arena.requestPointerLock&&arena.requestPointerLock();
+  clearInterval(tickTimer);cancelAnimationFrame(raf);
+  if(mode==='react'){$('time').textContent=L().rounds;$('msg').textContent=L().wait;reactRound();return}
+  DUR=$('zen').checked?3600:+$('dur').value;endAt=Date.now()+DUR*1000;
+  $('msg').textContent=L().go;
+  if(mode==='grid'||mode==='nine'){spawn();spawn();spawn()}
+  else if(mode==='six'){spawn()}
+  else if(mode==='track'||mode==='strafe'){startTrack()}
+  else if(mode==='switch'){spawn();spawn()}
+  tickTimer=setInterval(()=>{if(paused)return;const left=(endAt-Date.now())/1000;
+    $('time').textContent=Math.max(0,left).toFixed(1);
+  (function(){const best=+localStorage.getItem('reflexArenaBest_'+mode)||0;
+    const elapsed=DUR-left;const expected=best?best*elapsed/DUR:0;
+    $('pace').style.width=best?Math.min(100,score/Math.max(1,expected)*50)+'%':'0%';
+    $('pace').style.background=score>=expected?'#50ff8c':'#ff7a7a'})();$('time').style.color=left<=10?'#ff7a7a':'';if(left<=10&&Math.ceil(left)!==Math.ceil(left+0.05))beep(440,.05);if(left<=0)finish()},50)}
+function countdown(stepMs,done){counting=true;let n=3;
+  const big=$('big'),bar=$('countBar'),fill=$('countFill');
+  big.className='count';bar.style.display='block';
+  function show(){big.textContent=n;big.style.animation='none';void big.offsetWidth;big.style.animation='';
+    fill.style.width=(n/3*100)+'%';beep(660,.09)}
+  show();
+  const iv=setInterval(()=>{n--;if(n>0)show();
+    else{clearInterval(iv);big.className='';big.textContent='';bar.style.display='none';
+      counting=false;beep(990,.18);done()}},stepMs)}
+function togglePause(){if(!playing||mode==='react'||counting)return;
+  if(!paused){paused=true;pauseAt=Date.now();$('big').textContent=L().paused;document.exitPointerLock&&document.exitPointerLock()}
+  else{arena.requestPointerLock&&arena.requestPointerLock();
+    countdown(500,()=>{paused=false;endAt+=Date.now()-pauseAt;
+      $('pauseBtn').textContent=L().pause+' (P)'})}
+  if(paused&&!counting)$('pauseBtn').textContent=L().resume+' (P)'}
+$('pauseBtn').onclick=togglePause;
+$('fullBtn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText('Reflex Arena · '+L()[mode]+' · '+$('msg').textContent);$('copyBtn').textContent=L().copied;setTimeout(()=>$('copyBtn').textContent=L().copy,1500)}catch(e){}};
+document.addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.code==='Escape'){if(playing||counting)$('quitModal').classList.add('show');
+    else if(document.body.className==='game')goHome()}
+  if(e.code.startsWith('Digit')&&document.body.className==='home'){
+    const idx=+e.code.slice(5)-1;const btns=document.querySelectorAll('.mode');
+    if(btns[idx])btns[idx].click()}if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.code==='KeyP')togglePause();
+  else if(e.code==='KeyF')$('fullBtn').click();
+  else if((e.code==='KeyR'||e.code==='Space')&&!playing&&!counting){e.preventDefault();$('start').click()}});
+function syncDiffUI(){const map={easy:'diffEasy',normal:'diffStd',hard:'diffHard',pro:'diffPro'};
+  document.querySelectorAll('.diffBtn').forEach(x=>x.textContent=L()[map[x.dataset.d]])}
+document.querySelectorAll('.diffBtn').forEach(b=>b.onclick=()=>{
+  const d={easy:[1.4,60,false],normal:[1,60,false],hard:[0.75,60,true],pro:[0.6,30,true]}[b.dataset.d];
+  $('tsize').value=d[0];$('dur').value=d[1];$('adaptive').checked=d[2];
+  $('tsize').dispatchEvent(new Event('input'));$('dur').dispatchEvent(new Event('change'));
+  document.querySelectorAll('.diffBtn').forEach(x=>{x.classList.toggle('on',x===b);x.style.outline=x===b?'2px solid #ffd54d':''})});
+let duel=null;
+$('helpLink').onclick=e=>{e.preventDefault();localStorage.removeItem('reflexArenaWizard');location.reload()};
+$('duelBtn').onclick=()=>{duel={p1:null};$('msg').textContent=L().duelP1;
+  document.querySelector('[data-m=grid]').click();
+  $('msg').textContent=L().duelP1};
+$('statsBtn').onclick=()=>{const modes=['grid','nine','six','track','strafe','switch','react'];
+  const days=JSON.parse(localStorage.getItem('reflexArenaDays')||'[]');
+  const ach=JSON.parse(localStorage.getItem('reflexArenaAch')||'[]');
+  $('statsTitle').textContent='📊 '+L().stats;
+  $('statsBody').innerHTML=modes.map(m=>{const best=+localStorage.getItem('reflexArenaBest_'+m)||0;
+    const hist=JSON.parse(localStorage.getItem('reflexArenaHist_'+m)||'[]');
+    const avg=hist.length?Math.round(hist.reduce((a,b)=>a+b,0)/hist.length):0;
+    return '<div>'+L()[m]+' · ★ '+best+' · '+L().avgScore+' '+avg+' · '+hist.length+' '+L().runs+'</div>'}).join('')
+    +'<div>🔥 '+days.length+' '+L().trainDays+' · 🏆 '+ach.length+'/6</div>';
+  const weak=modes.slice().sort((a,b)=>(+localStorage.getItem('reflexArenaBest_'+a)||0)-(+localStorage.getItem('reflexArenaBest_'+b)||0)).slice(0,3);
+  $('coachPlan').innerHTML='🎯 '+L().coach+':<br>'+weak.map((m,i)=>(i+1)+'. '+L()[m]+' ×2').join('<br>')
+    +'<br>'+L().coachTip;
+  $('statsModal').style.display='grid'};
+$('statsClose').onclick=()=>$('statsModal').style.display='none';
+$('statsModal').onclick=e=>{if(e.target.id==='statsModal')$('statsModal').style.display='none'};
+$('chCopy').onclick=()=>{const code='RA-CH-'+[$('chSize').value,$('chGap').value,$('chOp').value,$('chColor').value.replace('#','')].join('-');
+  $('chCode').value=code;navigator.clipboard&&navigator.clipboard.writeText(code)};
+$('chApply').onclick=()=>{const m=$('chCode').value.trim().match(/^RA-CH-([\d.]+)-([\d.]+)-([\d.]+)-([0-9a-fA-F]{6})$/);
+  if(!m){$('chCode').style.outline='2px solid #ff7a7a';return}
+  $('chCode').style.outline='2px solid #50ff8c';
+  $('chSize').value=m[1];$('chGap').value=m[2];$('chOp').value=m[3];$('chColor').value='#'+m[4];
+  ['chSize','chGap','chOp','chColor'].forEach(id=>$(id).dispatchEvent(new Event('input')))};
+$('exportBtn').onclick=()=>{const data={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('reflexArena')||k.startsWith('ra'))data[k]=localStorage.getItem(k)}
+  const a=document.createElement('a');a.download='reflex-arena-data.json';
+  a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(data));a.click()};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const data=JSON.parse(t);
+  Object.entries(data).forEach(([k,v])=>localStorage.setItem(k,v));location.reload()}catch(err){alert('Invalid file')}})};
+$('resetBtn').onclick=()=>{if(!confirm(L().resetConfirm))return;
+  Object.keys(localStorage).filter(k=>k.startsWith('reflexArena')).forEach(k=>localStorage.removeItem(k));location.reload()};
+$('playlistBtn').onclick=()=>{if(playing||counting)return;enterGame();playlist=['nine','switch','strafe','react'];mode='grid';document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x.dataset.m==='grid'));$('start').click()};
+$('mImg').onclick=()=>{const cv=document.createElement('canvas');cv.width=800;cv.height=500;const c=cv.getContext('2d');
+  const g=c.createLinearGradient(0,0,800,500);g.addColorStop(0,'#0d3566');g.addColorStop(1,'#06182e');
+  c.fillStyle=g;c.fillRect(0,0,800,500);c.strokeStyle='#1e90ff';c.lineWidth=6;c.strokeRect(8,8,784,484);
+  c.fillStyle='#fff';c.textAlign='center';c.font='bold 34px system-ui';
+  c.fillText('REFLEX ARENA',400,70);c.font='22px system-ui';c.fillStyle='#9fd0ff';
+  c.fillText($('mSub').textContent,400,110);
+  c.fillStyle='#ffd54d';c.font='bold 40px system-ui';c.fillText($('mRank').textContent,400,175);
+  c.fillStyle='#fff';c.font='bold 90px system-ui';c.fillText($('mScore').textContent,400,280);
+  c.font='24px system-ui';c.fillStyle='#cfe8ff';
+  c.fillText(L().acc+' '+$('mAcc').textContent+' · '+L().hits+' '+$('mHits').textContent+' · '+L().best+' '+$('mBest').textContent,400,350);
+  c.fillText($('mAnalysis').textContent,400,400);
+  const a=document.createElement('a');a.download='reflex-arena-'+mode+'-'+$('mScore').textContent+'.png';
+  a.href=cv.toDataURL('image/png');a.click()};
+function copyChallenge(){$('mChallenge').click()}
+$('mChallenge').onclick=()=>{const link=location.href.split('#')[0]+'#challenge='+mode+':'+score;
+  navigator.clipboard&&navigator.clipboard.writeText(link);
+  $('mChallenge').textContent=L().copied;setTimeout(()=>$('mChallenge').textContent=L().challenge,1500)};
+$('mReplay').onclick=()=>{const cv=$('mHeat'),c=cv.getContext('2d');
+  let i=0;c.clearRect(0,0,320,120);
+  const iv=setInterval(()=>{if(i>=clickPts.length){clearInterval(iv);return}
+    const p=clickPts[i++];c.fillStyle=p[2]?'rgba(80,255,140,.9)':'rgba(255,90,90,.9)';
+    c.beginPath();c.arc(p[0]*320,p[1]*120,4,0,7);c.fill()},60)};
+$('mCopy').onclick=async()=>{try{await navigator.clipboard.writeText('Reflex Arena · '+L()[mode]+' · '+score+' · '+rating(score)+' · '+accText());$('mCopy').textContent=L().copied;setTimeout(()=>$('mCopy').textContent=L().copy,1500)}catch(e){}};
+function accText(){return $('mAcc').textContent}
+$('mNext').onclick=()=>{if(!playlist||!playlist.length)return;const next=playlist.shift();
+  mode=next;document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('on',x.dataset.m===next));
+  showBoard();drawChart();$('modal').classList.remove('show');$('start').click()};
+$('mMenu').onclick=()=>{$('modal').classList.remove('show');goHome()};
+$('mClose').onclick=()=>{playlist=null;$('modal').classList.remove('show')};
+$('mAgain').onclick=()=>{$('modal').classList.remove('show');$('start').click()};
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')$('modal').classList.remove('show')});
+$('start').onclick=()=>{if(playing||counting)return;localStorage.setItem('raGuideSeen','1');$('guide').style.display='none';if(AC&&AC.state==='suspended')AC.resume();
+  cx=arena.clientWidth/2;cy=arena.clientHeight/2;placeCross();
+  arena.requestPointerLock&&arena.requestPointerLock();
+  countdown(600,begin)};
+
+const I18N={
+en:{wiz1T:'Welcome to Reflex Arena',wiz1:'7 aim modes with previews. Pick one to enter.',wiz2T:'How to play',wiz2:'Mouse locks in. Click blue targets, avoid red ✕. Hold right mouse to ADS, P pauses.',wiz3T:'Match your FPS',wiz3:'Settings ⚙ has sensitivity presets for 14 FPS games and Overwatch-style crosshair options.',wiz4T:'Track progress',wiz4:'Daily challenge, streak, radar report and coach plan keep you improving.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start training',chType:'Crosshair type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode (no timer)',skin:'Target skin',voice:'Voice coach',voiceLine:'Run complete. Score',replay:'Replay clicks',coach:'Coach plan (weakest first)',coachTip:'10 min/day beats 1 hour/week.',duel:'Duel (2P same screen)',duelP1:'P1: hit Start!',duelP2:'P2 turn: close and hit Start',duelWin:'wins!',duelDraw:'Draw!',stats:'Career stats',avgScore:'avg',runs:'runs',trainDays:'training days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily challenge complete!',newAch:'Achievement unlocked',bgm:'Background music',heatCap:'Click map: green hit · red miss',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Training streak',days:'days',recommend:'Recommended next',exportD:'Export data',importD:'Import',resetD:'Reset records',resetConfirm:'Delete all records and best scores?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter. Settings ⚙ top-right.',quitT:'Quit this run?',quitX:'Progress in this run will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'New here? Pick a mode, hit Start, shoot blue targets and avoid red ✕. Settings (⚙) hold sensitivity presets for your FPS games.',vol:'Volume',cb:'Colorblind decoys (diamond)',keys:'Keys: P pause · F fullscreen · R / Space restart',toNext:'{n} pts to {r}',topRank:'Top rank!',nextMode:'Next',settings:'Settings',hTrain:'Training',hSens:'Sensitivity',hCross:'Crosshair & View',dur:'Duration',themeGrid:'Grid',themeDark:'Dark',themeSolid:'Solid',themeLight:'Light',tsize:'Target size',cross:'Crosshair',sound:'Sound',hitmark:'Hitmarker',sensX:'Sens X',sensY:'Y',chGap:'CH gap',chOp:'opacity',outline:'outline',theme:'Theme',adaptive:'Adaptive difficulty',playlist:'Warm-up playlist',strafe:'StrafeTrack',strafeSub:'left-right strafing target',strafeMsg:'StrafeTrack: follow the strafing target.',switch:'Switching',switchSub:'fast target switching',switchMsg:'Switching: two small targets, switch fast.',analysis:'Analysis',avgDist:'avg click distance',tipGood:'Excellent precision — raise difficulty.',tipMid:'Solid. Slow down slightly for accuracy.',tipLow:'Focus on accuracy before speed.',nine:'Ninegrid',nineSub:'3×3 grid · one per cell',nineMsg:'Ninegrid: targets spawn in a 3×3 grid, one per cell.',results:'Results',close:'Close',avgR:'Avg reaction',fastR:'Fastest',time:'Time',score:'Score',combo:'Combo',hits:'Hits',start:'Start',again:'Play again',
+ sens:'Sensitivity',ads:'ADS ×',name:'Name for leaderboard',langBtn:'中文',
+ grid:'Gridshot',gridSub:'3 targets · flick speed',six:'Sixshot',sixSub:'small target · precision',
+ track:'Tracking',trackSub:'follow the moving target',react:'Reaction',reactSub:'click when it turns green',
+ preset:'Game preset',gsens:'In-game sens',custom:'Custom',pick:'Pick a mode, hit Start. Mouse locks in; hold right mouse to ADS.',
+ gridMsg:'Gridshot: 3 targets, blue scores, red ✕ decoy -150.',
+ sixMsg:'Sixshot: one small target at a time. Precision pays.',
+ trackMsg:'Tracking: keep your crosshair on the moving target to score.',
+ reactMsg:'Reaction: 5 rounds. Wait for green, then click as fast as you can.',
+ go:'Go!',wait:'Wait for green…',click:'CLICK!',soon:'Too soon! +0',rounds:'5 rounds',top:'top',acc:'Accuracy',vsLast:'vs last',best:'Best',newBest:'New best!',pause:'Pause',resume:'Resume',paused:'Paused — P to resume',full:'Fullscreen',copy:'Copy result',copied:'Copied!'},
+zh:{wiz1T:'欢迎来到反应竞技场',wiz1:'7 个练枪模式带预览图，点一个进入。',wiz2T:'怎么玩',wiz2:'鼠标会锁定，打蓝靶躲红 ✕，按住右键开镜，P 暂停。',wiz3T:'对齐你的 FPS',wiz3:'设置 ⚙ 有 14 款 FPS 灵敏度预设和守望同款准星设置。',wiz4T:'追踪进步',wiz4:'每日挑战、连续训练、雷达报告、教练计划陪你变强。',wizNext:'下一步',wizSkip:'跳过',wizStart:'开始训练',chType:'准星类型',chThick:'粗细',chLen:'长度',dotSize:'圆点大小',copyCode:'复制代码',apply:'应用',more:'更多',zen:'禅模式（无计时）',skin:'靶子皮肤',voice:'语音教练',voiceLine:'本局完成，得分',replay:'回放点击',coach:'教练计划（先补弱项）',coachTip:'每天10分钟胜过每周1小时。',duel:'双人对决（同屏轮流）',duelP1:'玩家1：点开始！',duelP2:'轮到玩家2：关闭后点开始',duelWin:'获胜！',duelDraw:'平局！',stats:'生涯统计',avgScore:'平均',runs:'局',trainDays:'个训练日',diff:'难度',challengeBanner:'好友挑战',diffEasy:'简单',diffStd:'标准',diffHard:'困难',diffPro:'职业',challenge:'复制挑战链接',copied:'已复制！',beatScore:'来挑战这个分数',daily:'每日挑战',pts:'分',dailyDone:'每日挑战完成！',newAch:'成就解锁',bgm:'背景音乐',heatCap:'点击分布：绿命中 · 红打空',thisRun:'本次',lastRun:'上次',bestRun:'最佳',speed:'速度',streak:'连续训练',days:'天',recommend:'推荐练',exportD:'导出数据',importD:'导入',resetD:'清空记录',resetConfirm:'确定删除全部记录和最高分？',saveImg:'保存成绩图',menu:'主菜单',homeH:'选择训练模式',homeP:'点一个模式进入，设置在右上角 ⚙。',quitT:'放弃这一局？',quitX:'本局进度不会保存。',quitY:'放弃',quitN:'继续打',guide:'第一次玩？选个模式点开始，打蓝色靶、躲红色 ✕。右上角 ⚙ 设置里有各 FPS 游戏的灵敏度预设。',vol:'音量',cb:'色盲友好假靶（菱形）',keys:'快捷键：P 暂停 · F 全屏 · R / 空格 重开',toNext:'距 {r} 还差 {n} 分',topRank:'已是最高段位',nextMode:'下一项',settings:'设置',hTrain:'训练',hSens:'灵敏度',hCross:'准星与画面',dur:'时长',themeGrid:'网格',themeDark:'纯黑',themeSolid:'纯色',themeLight:'浅色',tsize:'靶子大小',cross:'准星',sound:'音效',hitmark:'命中标记',sensX:'横向灵敏度',sensY:'纵向',chGap:'准星间隙',chOp:'透明度',outline:'描边',theme:'主题',adaptive:'自适应难度',playlist:'热身歌单',strafe:'横移跟枪 StrafeTrack',strafeSub:'左右横移靶',strafeMsg:'横移跟枪：跟住左右横移的靶子。',switch:'快速切靶 Switching',switchSub:'双小靶快速切换',switchMsg:'快速切靶：两个小靶，快速切换击杀。',analysis:'数据分析',avgDist:'平均点击偏差',tipGood:'精准度出色，可以加难度了。',tipMid:'不错，稍微放慢换命中率。',tipLow:'先练准，再练快。',nine:'九格射击 Ninegrid',nineSub:'3×3 九格 · 每格一靶',nineMsg:'九格射击：靶子刷在 3×3 九宫格里，每格最多一个。',results:'本轮结算',close:'关闭',avgR:'平均反应',fastR:'最快反应',time:'时间',score:'得分',combo:'连击',hits:'命中',start:'开始',again:'再来一局',
+ sens:'灵敏度',ads:'开镜倍率',name:'排行榜名字',langBtn:'EN',
+ grid:'网格射击 Gridshot',gridSub:'常驻 3 靶 · 练甩枪',six:'Sixshot 精准点靶',sixSub:'小靶单个 · 练定位',
+ track:'Tracking 跟枪',trackSub:'准星跟住移动靶',react:'Reaction 反应测试',reactSub:'变绿瞬间点击',
+ preset:'游戏预设',gsens:'游戏内灵敏度',custom:'自定义',pick:'选个模式点开始。鼠标会锁定，按住右键开镜。',
+ gridMsg:'网格射击：常驻 3 靶，蓝靶得分，红 ✕ 假靶扣 150。',
+ sixMsg:'Sixshot：一次一个小靶，精准更值钱。',
+ trackMsg:'Tracking：准星跟住移动的靶子持续得分。',
+ reactMsg:'反应测试：共 5 轮，等变绿后以最快速度点击。',
+ go:'开始！',wait:'等变绿…',click:'点！',soon:'太早了！+0',rounds:'共 5 轮',top:'排行榜',acc:'命中率',vsLast:'比上次',best:'最高分',newBest:'新纪录！',pause:'暂停',resume:'继续',paused:'已暂停 — 按 P 继续',full:'全屏',copy:'复制成绩',copied:'已复制！'}};
+
+Object.assign(I18N,{
+ja:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'初めて？モードを選んでスタート。青い的を撃ち、赤い✕は避けて。⚙設定にFPSゲームの感度プリセットがあります。',vol:'音量',cb:'色覚サポート（ひし形）',keys:'キー：P 一時停止 · F 全画面 · R / スペース 再開',toNext:'{r} まであと {n} 点',topRank:'最高ランク！',nextMode:'次へ',settings:'設定',hTrain:'トレーニング',hSens:'感度',hCross:'照準と画面',themeGrid:'グリッド',themeDark:'ダーク',themeSolid:'単色',themeLight:'ライト',dur:'時間',tsize:'的サイズ',cross:'照準',sound:'サウンド',hitmark:'ヒットマーカー',sensX:'感度X',sensY:'Y',chGap:'照準ギャップ',chOp:'不透明度',outline:'輪郭',theme:'テーマ',adaptive:'適応難易度',playlist:'ウォームアップ',strafe:'StrafeTrack',strafeSub:'左右移動',strafeMsg:'StrafeTrack：左右に動く的を追う。',switch:'Switching',switchSub:'高速切替',switchMsg:'Switching：小さい的2つを素早く。',analysis:'分析',avgDist:'平均クリック距離',tipGood:'精度抜群。難易度を上げよう。',tipMid:'安定。少し落として命中率を。',tipLow:'速さより正確さ。',nine:'Ninegrid 九格',nineSub:'3×3グリッド',nineMsg:'Ninegrid：3×3グリッドに出現。',results:'結果',close:'閉じる',avgR:'平均反応',fastR:'最速',time:'時間',score:'スコア',combo:'コンボ',hits:'ヒット',start:'スタート',again:'もう一度',sens:'感度',ads:'ADS倍率',name:'ランキング名',langBtn:'JA',grid:'Gridshot グリッド射撃',gridSub:'常時3ターゲット',six:'Sixshot 精密射撃',sixSub:'小さい的・精密',track:'Tracking 追跡',trackSub:'動く的を追う',react:'Reaction 反応テスト',reactSub:'緑になったらクリック',preset:'ゲームプリセット',gsens:'ゲーム内感度',custom:'カスタム',pick:'モードを選んでスタート。右クリック長押しでADS。',gridMsg:'Gridshot：青で得点、赤✕は-150。',sixMsg:'Sixshot：小さい的を正確に。',trackMsg:'Tracking：動く的に照準を合わせ続ける。',reactMsg:'反応テスト：5ラウンド、緑でクリック。',go:'スタート！',wait:'緑を待て…',click:'クリック！',soon:'早すぎ！+0',rounds:'全5ラウンド',top:'トップ',acc:'命中率',vsLast:'前回比',best:'最高',newBest:'新記録！',pause:'一時停止',resume:'再開',paused:'一時停止中 — Pで再開',full:'全画面',copy:'結果をコピー',copied:'コピー済み！'},
+ko:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'처음인가요? 모드를 고르고 시작, 파란 타깃을 쏘고 빨간 ✕는 피하세요. ⚙ 설정에 FPS 게임 감도 프리셋이 있어요.',vol:'볼륨',cb:'색맹 지원 (마름모)',keys:'키: P 일시정지 · F 전체화면 · R / 스페이스 재시작',toNext:'{r}까지 {n}점',topRank:'최고 등급!',nextMode:'다음',settings:'설정',hTrain:'훈련',hSens:'감도',hCross:'조준선과 화면',themeGrid:'그리드',themeDark:'다크',themeSolid:'단색',themeLight:'라이트',dur:'시간',tsize:'타깃 크기',cross:'조준선',sound:'사운드',hitmark:'히트마커',sensX:'감도 X',sensY:'Y',chGap:'조준 간격',chOp:'불투명도',outline:'외곽선',theme:'테마',adaptive:'적응형 난이도',playlist:'워밍업 플레이리스트',strafe:'StrafeTrack',strafeSub:'좌우 이동',strafeMsg:'StrafeTrack: 좌우로 움직이는 타깃 추적.',switch:'Switching',switchSub:'빠른 전환',switchMsg:'Switching: 작은 타깃 2개 빠른 전환.',analysis:'분석',avgDist:'평균 클릭 거리',tipGood:'정밀도 훌륭. 난이도를 올려봐.',tipMid:'안정적. 조금 늦춰 명중률.',tipLow:'속도보다 정확도.',nine:'Ninegrid 나인그리드',nineSub:'3×3 그리드',nineMsg:'Ninegrid: 3×3 그리드에 등장.',results:'결과',close:'닫기',avgR:'평균 반응',fastR:'최고 속도',time:'시간',score:'점수',combo:'콤보',hits:'명중',start:'시작',again:'다시 하기',sens:'감도',ads:'ADS 배율',name:'랭킹 이름',langBtn:'KO',grid:'Gridshot 그리드 사격',gridSub:'타깃 3개 상시',six:'Sixshot 정밀 사격',sixSub:'작은 타깃·정밀',track:'Tracking 추적',trackSub:'움직이는 타깃 따라가기',react:'Reaction 반응 테스트',reactSub:'초록색이면 클릭',preset:'게임 프리셋',gsens:'게임 내 감도',custom:'사용자 지정',pick:'모드를 고르고 시작. 우클릭 유지로 ADS.',gridMsg:'Gridshot: 파랑 득점, 빨강 ✕ -150.',sixMsg:'Sixshot: 작은 타깃을 정확히.',trackMsg:'Tracking: 움직이는 타깃에 조준 유지.',reactMsg:'반응 테스트: 5라운드, 초록색에서 클릭.',go:'시작!',wait:'초록색을 기다려…',click:'클릭!',soon:'너무 빨라! +0',rounds:'총 5라운드',top:'최고',acc:'명중률',vsLast:'지난번 대비',best:'최고점',newBest:'신기록!',pause:'일시정지',resume:'계속',paused:'일시정지 — P로 계속',full:'전체화면',copy:'결과 복사',copied:'복사됨!'},
+es:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'¿Nuevo? Elige un modo, pulsa Iniciar, dispara a los azules y evita los ✕ rojos. En ⚙ Ajustes están los presets de sensibilidad FPS.',vol:'Volumen',cb:'Daltonismo (rombo)',keys:'Teclas: P pausa · F pantalla completa · R / Espacio reiniciar',toNext:'{n} pts para {r}',topRank:'¡Rango máximo!',nextMode:'Siguiente',settings:'Ajustes',hTrain:'Entrenamiento',hSens:'Sensibilidad',hCross:'Mira y vista',themeGrid:'Cuadrícula',themeDark:'Oscuro',themeSolid:'Sólido',themeLight:'Claro',dur:'Duración',tsize:'Tamaño',cross:'Mira',sound:'Sonido',hitmark:'Marcador',sensX:'Sens X',sensY:'Y',chGap:'Hueco',chOp:'opacidad',outline:'contorno',theme:'Tema',adaptive:'Dificultad adaptativa',playlist:'Rutina de calentamiento',strafe:'StrafeTrack',strafeSub:'objetivo lateral',strafeMsg:'StrafeTrack: sigue el objetivo lateral.',switch:'Switching',switchSub:'cambio rápido',switchMsg:'Switching: dos objetivos pequeños.',analysis:'Análisis',avgDist:'distancia media de clic',tipGood:'Precisión excelente.',tipMid:'Sólido. Baja el ritmo.',tipLow:'Precisión antes que velocidad.',nine:'Ninegrid',nineSub:'cuadrícula 3×3',nineMsg:'Ninegrid: objetivos en cuadrícula 3×3.',results:'Resultados',close:'Cerrar',avgR:'Reacción media',fastR:'Más rápido',time:'Tiempo',score:'Puntos',combo:'Combo',hits:'Aciertos',start:'Iniciar',again:'Otra vez',sens:'Sensibilidad',ads:'ADS ×',name:'Nombre',langBtn:'ES',grid:'Gridshot',gridSub:'3 objetivos',six:'Sixshot',sixSub:'precisión',track:'Tracking',trackSub:'sigue el objetivo',react:'Reaction',reactSub:'clic al verde',preset:'Juego',gsens:'Sens. en juego',custom:'Personalizado',pick:'Elige modo e inicia. Clic derecho para ADS.',gridMsg:'Gridshot: azul suma, rojo ✕ -150.',sixMsg:'Sixshot: un objetivo pequeño.',trackMsg:'Tracking: mantén la mira en el objetivo.',reactMsg:'Reacción: 5 rondas, clic al verde.',go:'¡Vamos!',wait:'Espera el verde…',click:'¡CLIC!',soon:'¡Muy pronto! +0',rounds:'5 rondas',top:'top',acc:'Precisión',vsLast:'vs anterior',best:'Récord',newBest:'¡Nuevo récord!',pause:'Pausa',resume:'Seguir',paused:'Pausa — P para seguir',full:'Pantalla completa',copy:'Copiar resultado',copied:'¡Copiado!'},
+fr:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'Nouveau ? Choisis un mode, clique Démarrer, vise les bleus, évite les ✕ rouges. Les presets de sensibilité FPS sont dans ⚙.',vol:'Volume',cb:'Daltonisme (losange)',keys:'Touches : P pause · F plein écran · R / Espace recommencer',toNext:'{n} pts avant {r}',topRank:'Rang max !',nextMode:'Suivant',settings:'Paramètres',hTrain:'Entraînement',hSens:'Sensibilité',hCross:'Viseur et vue',themeGrid:'Grille',themeDark:'Sombre',themeSolid:'Uni',themeLight:'Clair',dur:'Durée',tsize:'Taille cible',cross:'Viseur',sound:'Son',hitmark:'Marqueur',sensX:'Sens X',sensY:'Y',chGap:'Écart',chOp:'opacité',outline:'contour',theme:'Thème',adaptive:'Difficulté adaptative',playlist:'Playlist échauffement',strafe:'StrafeTrack',strafeSub:'cible latérale',strafeMsg:'StrafeTrack : suis la cible latérale.',switch:'Switching',switchSub:'changement rapide',switchMsg:'Switching : deux petites cibles.',analysis:'Analyse',avgDist:'distance moyenne de clic',tipGood:'Précision excellente.',tipMid:'Solide. Ralentis un peu.',tipLow:'La précision avant la vitesse.',nine:'Ninegrid',nineSub:'grille 3×3',nineMsg:'Ninegrid : cibles en grille 3×3.',results:'Résultats',close:'Fermer',avgR:'Réaction moy.',fastR:'Plus rapide',time:'Temps',score:'Score',combo:'Combo',hits:'Touchés',start:'Démarrer',again:'Rejouer',sens:'Sensibilité',ads:'ADS ×',name:'Nom',langBtn:'FR',grid:'Gridshot',gridSub:'3 cibles',six:'Sixshot',sixSub:'précision',track:'Tracking',trackSub:'suis la cible',react:'Reaction',reactSub:'clique au vert',preset:'Jeu',gsens:'Sens. en jeu',custom:'Personnalisé',pick:'Choisis un mode. Clic droit pour ADS.',gridMsg:'Gridshot : bleu marque, rouge ✕ -150.',sixMsg:'Sixshot : une petite cible.',trackMsg:'Tracking : garde le viseur sur la cible.',reactMsg:'Réaction : 5 manches, clique au vert.',go:'Go !',wait:'Attends le vert…',click:'CLIQUE !',soon:'Trop tôt ! +0',rounds:'5 manches',top:'top',acc:'Précision',vsLast:'vs dernier',best:'Record',newBest:'Nouveau record !',pause:'Pause',resume:'Reprendre',paused:'Pause — P pour reprendre',full:'Plein écran',copy:'Copier le résultat',copied:'Copié !'},
+de:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'Neu hier? Modus wählen, Start drücken, blaue Ziele treffen, rote ✕ meiden. FPS-Sensitivitäts-Presets stehen in ⚙ Einstellungen.',vol:'Lautstärke',cb:'Farbenblind (Raute)',keys:'Tasten: P Pause · F Vollbild · R / Leertaste Neustart',toNext:'{n} Punkte bis {r}',topRank:'Höchster Rang!',nextMode:'Weiter',settings:'Einstellungen',hTrain:'Training',hSens:'Sensitivität',hCross:'Fadenkreuz & Ansicht',themeGrid:'Raster',themeDark:'Dunkel',themeSolid:'Einfarbig',themeLight:'Hell',dur:'Dauer',tsize:'Zielgröße',cross:'Fadenkreuz',sound:'Ton',hitmark:'Hitmarker',sensX:'Sens X',sensY:'Y',chGap:'Lücke',chOp:'Deckkraft',outline:'Kontur',theme:'Thema',adaptive:'Adaptive Schwierigkeit',playlist:'Warm-up-Playlist',strafe:'StrafeTrack',strafeSub:'Seitwärtsziel',strafeMsg:'StrafeTrack: Seitwärtsziel folgen.',switch:'Switching',switchSub:'schneller Wechsel',switchMsg:'Switching: zwei kleine Ziele.',analysis:'Analyse',avgDist:'Ø Klickdistanz',tipGood:'Exzellente Präzision.',tipMid:'Solide. Etwas langsamer.',tipLow:'Genauigkeit vor Tempo.',nine:'Ninegrid',nineSub:'3×3-Raster',nineMsg:'Ninegrid: Ziele im 3×3-Raster.',results:'Ergebnis',close:'Schließen',avgR:'Ø Reaktion',fastR:'Schnellste',time:'Zeit',score:'Punkte',combo:'Combo',hits:'Treffer',start:'Starten',again:'Nochmal',sens:'Sensitivität',ads:'ADS ×',name:'Name',langBtn:'DE',grid:'Gridshot',gridSub:'3 Ziele',six:'Sixshot',sixSub:'Präzision',track:'Tracking',trackSub:'Ziel folgen',react:'Reaction',reactSub:'bei Grün klicken',preset:'Spiel',gsens:'Sens. im Spiel',custom:'Benutzerdefiniert',pick:'Modus wählen, starten. Rechtsklick für ADS.',gridMsg:'Gridshot: Blau zählt, Rot ✕ -150.',sixMsg:'Sixshot: ein kleines Ziel.',trackMsg:'Tracking: Fadenkreuz auf dem Ziel halten.',reactMsg:'Reaktion: 5 Runden, bei Grün klicken.',go:'Los!',wait:'Warte auf Grün…',click:'KLICK!',soon:'Zu früh! +0',rounds:'5 Runden',top:'Top',acc:'Trefferquote',vsLast:'vs letztes',best:'Rekord',newBest:'Neuer Rekord!',pause:'Pause',resume:'Weiter',paused:'Pause — P zum Weiter',full:'Vollbild',copy:'Ergebnis kopieren',copied:'Kopiert!'},
+pt:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'Novo por aqui? Escolha um modo, clique Iniciar, atire nos azuis e evite os ✕ vermelhos. Presets de sensibilidade FPS ficam em ⚙.',vol:'Volume',cb:'Daltonismo (losango)',keys:'Teclas: P pausar · F tela cheia · R / Espaço reiniciar',toNext:'{n} pts para {r}',topRank:'Rank máximo!',nextMode:'Próximo',settings:'Configurações',hTrain:'Treino',hSens:'Sensibilidade',hCross:'Mira e visão',themeGrid:'Grade',themeDark:'Escuro',themeSolid:'Sólido',themeLight:'Claro',dur:'Duração',tsize:'Tamanho do alvo',cross:'Mira',sound:'Som',hitmark:'Marcador',sensX:'Sens X',sensY:'Y',chGap:'Espaço',chOp:'opacidade',outline:'contorno',theme:'Tema',adaptive:'Dificuldade adaptativa',playlist:'Playlist de aquecimento',strafe:'StrafeTrack',strafeSub:'alvo lateral',strafeMsg:'StrafeTrack: siga o alvo lateral.',switch:'Switching',switchSub:'troca rápida',switchMsg:'Switching: dois alvos pequenos.',analysis:'Análise',avgDist:'distância média de clique',tipGood:'Precisão excelente.',tipMid:'Sólido. Diminua o ritmo.',tipLow:'Precisão antes da velocidade.',nine:'Ninegrid',nineSub:'grade 3×3',nineMsg:'Ninegrid: alvos em grade 3×3.',results:'Resultados',close:'Fechar',avgR:'Reação média',fastR:'Mais rápido',time:'Tempo',score:'Pontos',combo:'Combo',hits:'Acertos',start:'Iniciar',again:'De novo',sens:'Sensibilidade',ads:'ADS ×',name:'Nome',langBtn:'PT',grid:'Gridshot',gridSub:'3 alvos',six:'Sixshot',sixSub:'precisão',track:'Tracking',trackSub:'siga o alvo',react:'Reaction',reactSub:'clique no verde',preset:'Jogo',gsens:'Sens. no jogo',custom:'Personalizado',pick:'Escolha o modo e inicie. Botão direito para ADS.',gridMsg:'Gridshot: azul pontua, vermelho ✕ -150.',sixMsg:'Sixshot: um alvo pequeno.',trackMsg:'Tracking: mantenha a mira no alvo.',reactMsg:'Reação: 5 rodadas, clique no verde.',go:'Vai!',wait:'Espere o verde…',click:'CLICA!',soon:'Cedo demais! +0',rounds:'5 rodadas',top:'top',acc:'Precisão',vsLast:'vs anterior',best:'Recorde',newBest:'Novo recorde!',pause:'Pausar',resume:'Continuar',paused:'Pausado — P para continuar',full:'Tela cheia',copy:'Copiar resultado',copied:'Copiado!'},
+ru:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'Впервые? Выбери режим, жми Старт, стреляй по синим и избегай красных ✕. Пресеты чувствительности FPS — в ⚙ настройках.',vol:'Громкость',cb:'Дальтонизм (ромб)',keys:'Клавиши: P пауза · F весь экран · R / Пробел заново',toNext:'{n} очков до {r}',topRank:'Высший ранг!',nextMode:'Далее',settings:'Настройки',hTrain:'Тренировка',hSens:'Чувствительность',hCross:'Прицел и вид',themeGrid:'Сетка',themeDark:'Тёмная',themeSolid:'Однотонная',themeLight:'Светлая',dur:'Длительность',tsize:'Размер цели',cross:'Прицел',sound:'Звук',hitmark:'Хитмаркер',sensX:'Чувств. X',sensY:'Y',chGap:'Зазор',chOp:'непрозрачность',outline:'обводка',theme:'Тема',adaptive:'Адаптивная сложность',playlist:'Разминка',strafe:'StrafeTrack',strafeSub:'боковая цель',strafeMsg:'StrafeTrack: следи за боковой целью.',switch:'Switching',switchSub:'быстрое переключение',switchMsg:'Switching: две маленькие цели.',analysis:'Анализ',avgDist:'средняя дистанция клика',tipGood:'Отличная точность.',tipMid:'Стабильно. Чуть медленнее.',tipLow:'Точность важнее скорости.',nine:'Ninegrid',nineSub:'сетка 3×3',nineMsg:'Ninegrid: цели в сетке 3×3.',results:'Результаты',close:'Закрыть',avgR:'Средняя реакция',fastR:'Быстрейшая',time:'Время',score:'Очки',combo:'Комбо',hits:'Попадания',start:'Старт',again:'Ещё раз',sens:'Чувствительность',ads:'ADS ×',name:'Имя',langBtn:'RU',grid:'Gridshot',gridSub:'3 цели',six:'Sixshot',sixSub:'точность',track:'Tracking',trackSub:'следи за целью',react:'Reaction',reactSub:'клик на зелёный',preset:'Игра',gsens:'Чувств. в игре',custom:'Своя',pick:'Выбери режим и жми старт. ПКМ — ADS.',gridMsg:'Gridshot: синие — очки, красные ✕ -150.',sixMsg:'Sixshot: одна маленькая цель.',trackMsg:'Tracking: держи прицел на цели.',reactMsg:'Реакция: 5 раундов, клик на зелёный.',go:'Вперёд!',wait:'Жди зелёный…',click:'КЛИК!',soon:'Рано! +0',rounds:'5 раундов',top:'топ',acc:'Точность',vsLast:'к прошлому',best:'Рекорд',newBest:'Новый рекорд!',pause:'Пауза',resume:'Продолжить',paused:'Пауза — P чтобы продолжить',full:'Во весь экран',copy:'Копировать результат',copied:'Скопировано!'},
+it:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'Nuovo? Scegli una modalità, premi Avvia, colpisci i blu ed evita gli ✕ rossi. I preset di sensibilità FPS sono in ⚙.',vol:'Volume',cb:'Daltonismo (rombo)',keys:'Tasti: P pausa · F schermo intero · R / Spazio riavvia',toNext:'{n} punti per {r}',topRank:'Rank massimo!',nextMode:'Avanti',settings:'Impostazioni',hTrain:'Allenamento',hSens:'Sensibilità',hCross:'Mirino e vista',themeGrid:'Griglia',themeDark:'Scuro',themeSolid:'Unito',themeLight:'Chiaro',dur:'Durata',tsize:'Dimensione',cross:'Mirino',sound:'Audio',hitmark:'Hitmarker',sensX:'Sens X',sensY:'Y',chGap:'Spazio',chOp:'opacità',outline:'contorno',theme:'Tema',adaptive:'Difficoltà adattiva',playlist:'Playlist riscaldamento',strafe:'StrafeTrack',strafeSub:'bersaglio laterale',strafeMsg:'StrafeTrack: segui il bersaglio laterale.',switch:'Switching',switchSub:'cambio rapido',switchMsg:'Switching: due piccoli bersagli.',analysis:'Analisi',avgDist:'distanza media di clic',tipGood:'Precisione eccellente.',tipMid:'Solido. Rallenta un po\'.',tipLow:'Precisione prima della velocità.',nine:'Ninegrid',nineSub:'griglia 3×3',nineMsg:'Ninegrid: bersagli in griglia 3×3.',results:'Risultati',close:'Chiudi',avgR:'Reazione media',fastR:'Più veloce',time:'Tempo',score:'Punti',combo:'Combo',hits:'Colpiti',start:'Avvia',again:'Ancora',sens:'Sensibilità',ads:'ADS ×',name:'Nome',langBtn:'IT',grid:'Gridshot',gridSub:'3 bersagli',six:'Sixshot',sixSub:'precisione',track:'Tracking',trackSub:'segui il bersaglio',react:'Reaction',reactSub:'clicca al verde',preset:'Gioco',gsens:'Sens. in gioco',custom:'Personalizzato',pick:'Scegli la modalità. Tasto destro per ADS.',gridMsg:'Gridshot: blu segna, rosso ✕ -150.',sixMsg:'Sixshot: un piccolo bersaglio.',trackMsg:'Tracking: tieni il mirino sul bersaglio.',reactMsg:'Reazione: 5 turni, clicca al verde.',go:'Via!',wait:'Aspetta il verde…',click:'CLICCA!',soon:'Troppo presto! +0',rounds:'5 turni',top:'top',acc:'Precisione',vsLast:'vs ultimo',best:'Record',newBest:'Nuovo record!',pause:'Pausa',resume:'Riprendi',paused:'Pausa — P per riprendere',full:'Schermo intero',copy:'Copia risultato',copied:'Copiato!'},
+ar:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'جديد هنا؟ اختر وضعًا واضغط ابدأ، أطلق على الأزرق وتجنب ✕ الأحمر. إعدادات حساسية ألعاب FPS في ⚙.',vol:'الصوت',cb:'عمى الألوان (معيّن)',keys:'المفاتيح: P إيقاف · F ملء الشاشة · R / مسافة إعادة',toNext:'{n} نقطة حتى {r}',topRank:'أعلى رتبة!',nextMode:'التالي',settings:'الإعدادات',hTrain:'التدريب',hSens:'الحساسية',hCross:'التصويب والعرض',themeGrid:'شبكة',themeDark:'داكن',themeSolid:'مصمت',themeLight:'فاتح',dur:'المدة',tsize:'حجم الهدف',cross:'التصويب',sound:'الصوت',hitmark:'علامة الإصابة',sensX:'حساسية X',sensY:'Y',chGap:'الفجوة',chOp:'الشفافية',outline:'الحدود',theme:'المظهر',adaptive:'صعوبة تكيفية',playlist:'قائمة الإحماء',strafe:'StrafeTrack',strafeSub:'هدف جانبي',strafeMsg:'StrafeTrack: تتبع الهدف الجانبي.',switch:'Switching',switchSub:'تبديل سريع',switchMsg:'Switching: هدفان صغيران.',analysis:'تحليل',avgDist:'متوسط مسافة النقر',tipGood:'دقة ممتازة.',tipMid:'جيد. أبطئ قليلًا.',tipLow:'الدقة قبل السرعة.',nine:'Ninegrid',nineSub:'شبكة 3×3',nineMsg:'Ninegrid: أهداف في شبكة 3×3.',results:'النتائج',close:'إغلاق',avgR:'متوسط رد الفعل',fastR:'الأسرع',time:'الوقت',score:'النقاط',combo:'كومبو',hits:'إصابات',start:'ابدأ',again:'مرة أخرى',sens:'الحساسية',ads:'ADS ×',name:'الاسم',langBtn:'AR',grid:'Gridshot',gridSub:'3 أهداف',six:'Sixshot',sixSub:'دقة',track:'Tracking',trackSub:'تتبع الهدف',react:'Reaction',reactSub:'انقر عند الأخضر',preset:'اللعبة',gsens:'حساسية اللعبة',custom:'مخصص',pick:'اختر وضعًا وابدأ. الزر الأيمن للتصويب.',gridMsg:'Gridshot: الأزرق نقاط، الأحمر ✕ -150.',sixMsg:'Sixshot: هدف صغير واحد.',trackMsg:'Tracking: أبقِ التصويب على الهدف.',reactMsg:'رد الفعل: 5 جولات، انقر عند الأخضر.',go:'انطلق!',wait:'انتظر الأخضر…',click:'انقر!',soon:'مبكر! +0',rounds:'5 جولات',top:'الأفضل',acc:'الدقة',vsLast:'مقابل السابق',best:'الأعلى',newBest:'رقم جديد!',pause:'إيقاف مؤقت',resume:'استئناف',paused:'إيقاف مؤقت — P للاستئناف',full:'ملء الشاشة',copy:'نسخ النتيجة',copied:'تم النسخ!'},
+hi:{wiz1T:'Welcome',wiz1:'Pick a mode.',wiz2T:'How to play',wiz2:'Click blue, avoid red.',wiz3T:'Settings',wiz3:'Sensitivity presets in ⚙.',wiz4T:'Progress',wiz4:'Daily challenge and stats.',wizNext:'Next',wizSkip:'Skip',wizStart:'Start',chType:'Type',chThick:'Thickness',chLen:'Length',dotSize:'Dot size',copyCode:'Copy code',apply:'Apply',more:'More',zen:'Zen mode',skin:'Skin',voice:'Voice coach',voiceLine:'Score',replay:'Replay',coach:'Coach plan',coachTip:'10 min/day.',duel:'Duel',duelP1:'P1 start!',duelP2:'P2 turn',duelWin:'wins!',duelDraw:'Draw!',stats:'Stats',avgScore:'avg',runs:'runs',trainDays:'days',diff:'Difficulty',challengeBanner:'Challenge',diffEasy:'Easy',diffStd:'Normal',diffHard:'Hard',diffPro:'Pro',challenge:'Challenge link',copied:'Copied!',beatScore:'Beat this score',daily:'Daily challenge',pts:'pts',dailyDone:'Daily complete!',newAch:'Achievement',bgm:'Music',heatCap:'Click map',thisRun:'This run',lastRun:'Last',bestRun:'Best',speed:'Speed',streak:'Streak',days:'days',recommend:'Recommended',exportD:'Export',importD:'Import',resetD:'Reset',resetConfirm:'Delete all records?',saveImg:'Save image',menu:'Menu',homeH:'Choose your training',homeP:'Pick a mode to enter.',quitT:'Quit this run?',quitX:'Progress will be lost.',quitY:'Quit',quitN:'Keep playing',guide:'नए हो? मोड चुनो, शुरू दबाओ, नीले निशानों पर मारो, लाल ✕ से बचो। FPS संवेदनशीलता प्रीसेट ⚙ सेटिंग्स में हैं।',vol:'आवाज़',cb:'वर्णांधता (हीरा)',keys:'कुंजियाँ: P रोकें · F फुल स्क्रीन · R / स्पेस फिर शुरू',toNext:'{r} तक {n} अंक',topRank:'सर्वोच्च रैंक!',nextMode:'अगला',settings:'सेटिंग्स',hTrain:'प्रशिक्षण',hSens:'संवेदनशीलता',hCross:'क्रॉसहेयर और दृश्य',themeGrid:'ग्रिड',themeDark:'डार्क',themeSolid:'ठोस',themeLight:'लाइट',dur:'अवधि',tsize:'लक्ष्य आकार',cross:'क्रॉसहेयर',sound:'ध्वनि',hitmark:'हिटमार्कर',sensX:'संवेदन X',sensY:'Y',chGap:'गैप',chOp:'अपारदर्शिता',outline:'आउटलाइन',theme:'थीम',adaptive:'अनुकूली कठिनाई',playlist:'वार्म-अप प्लेलिस्ट',strafe:'StrafeTrack',strafeSub:'पार्श्व लक्ष्य',strafeMsg:'StrafeTrack: पार्श्व लक्ष्य का पीछा करो।',switch:'Switching',switchSub:'तेज़ स्विच',switchMsg:'Switching: दो छोटे लक्ष्य।',analysis:'विश्लेषण',avgDist:'औसत क्लिक दूरी',tipGood:'बेहतरीन सटीकता।',tipMid:'ठोस। थोड़ा धीरे।',tipLow:'गति से पहले सटीकता।',nine:'Ninegrid',nineSub:'3×3 ग्रिड',nineMsg:'Ninegrid: 3×3 ग्रिड में लक्ष्य।',results:'परिणाम',close:'बंद करें',avgR:'औसत प्रतिक्रिया',fastR:'सबसे तेज़',time:'समय',score:'स्कोर',combo:'कॉम्बो',hits:'हिट',start:'शुरू',again:'फिर से',sens:'संवेदनशीलता',ads:'ADS ×',name:'नाम',langBtn:'HI',grid:'Gridshot',gridSub:'3 लक्ष्य',six:'Sixshot',sixSub:'सटीकता',track:'Tracking',trackSub:'लक्ष्य का पीछा',react:'Reaction',reactSub:'हरे पर क्लिक',preset:'गेम',gsens:'गेम संवेदनशीलता',custom:'कस्टम',pick:'मोड चुनो, शुरू करो। ADS के लिए राइट क्लिक।',gridMsg:'Gridshot: नीला अंक, लाल ✕ -150।',sixMsg:'Sixshot: एक छोटा लक्ष्य।',trackMsg:'Tracking: निशाना लक्ष्य पर रखो।',reactMsg:'प्रतिक्रिया: 5 राउंड, हरे पर क्लिक।',go:'चलो!',wait:'हरे का इंतज़ार…',click:'क्लिक!',soon:'बहुत जल्दी! +0',rounds:'5 राउंड',top:'टॉप',acc:'सटीकता',vsLast:'पिछले से',best:'सर्वश्रेष्ठ',newBest:'नया रिकॉर्ड!',pause:'रोकें',resume:'जारी रखें',paused:'रुका है — जारी रखने के लिए P',full:'फुल स्क्रीन',copy:'परिणाम कॉपी करें',copied:'कॉपी हो गया!'}
+});
+for(const k in I18N){if(k!=='en')for(const key in I18N.en)if(!(key in I18N[k]))I18N[k][key]=I18N.en[key]}
+let lang=localStorage.getItem('raLang')||'en';if(!I18N[lang])lang='en';
+function L(){return I18N[lang]}
+function updateStart(){if(playing)return;$('start').textContent=finished?L().again:(mode==='react'?L().start+' · '+L().rounds:L().start+' '+$('dur').value+'s')}
+function applyLang(){const t=L();document.documentElement.lang=lang;
+  document.querySelectorAll('.hud div')[0].firstChild.textContent=t.time+' ';
+  document.querySelectorAll('.hud div')[1].firstChild.textContent=t.score+' ';
+  document.querySelectorAll('.hud div')[2].firstChild.textContent=t.combo+' ';
+  document.querySelectorAll('.hud div')[3].firstChild.textContent=t.hits+' ';
+  document.querySelectorAll('.hud div')[4].firstChild.textContent=t.acc+' ';
+  if(!playing)$('pauseBtn').textContent=t.pause+' (P)';
+  $('fullBtn').textContent=t.full+' (F)';$('copyBtn').textContent=t.copy;
+  [...$('theme').options].forEach((o,i)=>o.textContent=[t.themeGrid||'Grid',t.themeDark||'Dark',t.themeSolid||'Solid',t.themeLight||'Light'][i]);
+  updateStart();
+  $('lSens').textContent=t.sens;$('lAds').textContent=t.ads;
+  $('name').placeholder=t.name;$('lang').value=lang;$('pauseBtn').textContent=(paused?t.resume:t.pause)+' (P)';$('fullBtn').textContent=t.full+' (F)';if($('copyBtn').textContent!==t.copied)$('copyBtn').textContent=t.copy;
+  const subs={grid:['grid','gridSub'],nine:['nine','nineSub'],six:['six','sixSub'],track:['track','trackSub'],strafe:['strafe','strafeSub'],switch:['switch','switchSub'],react:['react','reactSub']};
+  document.querySelectorAll('.mode').forEach(b=>{const k=subs[b.dataset.m];
+    const lbl=b.querySelector('.modeName')||b.childNodes[1];if(lbl)lbl.textContent=t[k[0]];b.querySelector('small').textContent=t[k[1]]});
+  if(!playing)$('msg').textContent=t.pick;
+  $('presetLabel').textContent=t.preset;$('gsensLabel').textContent=t.gsens;gameEl.options[0].textContent=t.custom;$('lSettings').textContent=t.settings;$('lBack').textContent=t.menu;$('homeH').textContent=t.homeH;$('homeP').textContent=t.homeP;$('qTitle').textContent=t.quitT;$('qText').textContent=t.quitX;$('qYes').textContent=t.quitY;$('qNo').textContent=t.quitN;$('mMenu').textContent=t.menu;$('hTrain').textContent=t.hTrain;if($('hMore'))$('hMore').textContent=t.more;$('hSens').textContent=t.hSens;$('hCross').textContent=t.hCross;
+  $('lDur').textContent=t.dur;$('lTsize').textContent=t.tsize;$('lCross').textContent=t.cross;
+  $('lSound').textContent=t.sound;$('lHit').textContent=t.hitmark;$('lSensX').textContent=t.sensX;$('lSensY').textContent=t.sensY;
+  $('lGap').textContent=t.chGap;$('lOp').textContent=t.chOp;$('lOutline').textContent=t.outline;
+  $('lTheme').textContent=t.theme;$('lAdapt').textContent=t.adaptive;$('playlistBtn').textContent='▶ '+t.playlist;
+  $('lBgm').textContent=t.bgm;$('lVoice').textContent=t.voice;$('lSkin').textContent=t.skin;$('lZen').textContent=t.zen;$('chCopy').textContent=t.copyCode;$('lChType').textContent=t.chType;$('lChThick').textContent=t.chThick;$('lChLen').textContent=t.chLen;$('lDotSize').textContent=t.dotSize;$('chApply').textContent=t.apply;$('lDiff').textContent=t.diff;$('statsBtn').textContent='📊 '+t.stats;$('duelBtn').textContent='⚔ '+t.duel;if(typeof syncDiffUI==='function')syncDiffUI();$('exportBtn').textContent=t.exportD;$('importBtn').textContent=t.importD;$('resetBtn').textContent=t.resetD;$('lVol').textContent=t.vol;$('lCb').textContent=t.cb;$('lKeys').textContent=t.keys;$('guideText').textContent=t.guide;showBoard();if(window.refreshCardBest)refreshCardBest();if(window.refreshHomeStats)refreshHomeStats()}
+$('lang').onchange=()=>{lang=$('lang').value;localStorage.setItem('raLang',lang);applyLang()};
+
+// Game sensitivity presets: factor converts in-game sens to our internal multiplier,
+// calibrated so typical pro settings land near 0.6-0.9 (same cm/360 family).
+const GAMES={
+ow:{f:0.15,def:5,min:0.01,max:100,step:0.01,unit:''},
+val:{f:2.0,def:0.35,min:0.01,max:10,step:0.01,unit:''},
+apex:{f:0.47,def:1.5,min:0.1,max:10,step:0.01,unit:''},
+cs2:{f:0.35,def:2.0,min:0.1,max:8,step:0.01,unit:''},
+pubg:{f:0.014,def:50,min:0,max:100,step:0.01,unit:''},
+arc:{f:0.7,def:1.0,min:0.01,max:10,step:0.01,unit:''},
+delta:{f:2.0,def:0.35,min:0.01,max:10,step:0.01,unit:''},
+fort:{f:0.09,def:8,min:0.1,max:100,step:0.01,unit:'%'},
+r6:{f:0.07,def:10,min:1,max:100,step:0.01,unit:''},
+cod:{f:0.12,def:6,min:1,max:20,step:0.01,unit:''},
+halo:{f:0.16,def:4.5,min:0.5,max:10,step:0.01,unit:''},
+tf2:{f:0.35,def:2.0,min:0.1,max:6,step:0.01,unit:''},
+quake:{f:0.35,def:2.0,min:0.1,max:6,step:0.01,unit:''},
+destiny:{f:0.12,def:6,min:1,max:20,step:0.01,unit:''}};
+const gameEl=$('game'),gsensEl=$('gsens');
+function applyPreset(){const g=GAMES[gameEl.value];if(!g)return;
+  const v=parseFloat(gsensEl.value);if(!(v>0))return;
+  sensEl.value=Math.max(0.01,Math.min(3,v*g.f)).toFixed(2);sensUI();
+  localStorage.setItem('raGame',gameEl.value);localStorage.setItem('raGsens',gsensEl.value)}
+const grange=$('gsensRange');
+function syncGameUI(){const g=GAMES[gameEl.value];if(!g)return;
+  grange.min=g.min;grange.max=g.max;grange.step=g.step;
+  gsensEl.min=g.min;gsensEl.max=g.max;gsensEl.step=g.step;
+  $('gunit').textContent=g.unit;
+  if(!(parseFloat(gsensEl.value)>=g.min&&parseFloat(gsensEl.value)<=g.max))gsensEl.value=g.def;
+  grange.value=gsensEl.value}
+gameEl.onchange=()=>{syncGameUI();applyPreset()};
+gsensEl.oninput=()=>{grange.value=gsensEl.value;applyPreset()};
+grange.oninput=()=>{gsensEl.value=grange.value;applyPreset()};
+gameEl.value=localStorage.getItem('raGame')||'';
+gsensEl.value=localStorage.getItem('raGsens')||'';syncGameUI();
+
+// --- v4 settings: crosshair, DPI/cm360, history chart ---
+function applySettings(){
+  const c=$('chColor').value,sz=+$('chSize').value,cross=$('cross');
+  cross.style.width=cross.style.height=sz+'px';
+  cross.style.setProperty('--ch',c);
+  document.querySelectorAll('#cross::before');
+  const st=document.getElementById('chStyle')||document.createElement('style');st.id='chStyle';
+  const gap=+$('chGap').value,ol=$('chOutline').checked?'box-shadow:0 0 0 1px #000;':'';
+  const type=$('chType')?$('chType').value:'cross';
+  const thick=$('chThick')?+$('chThick').value:2;
+  const len=$('chLen')?+$('chLen').value:sz/2;
+  const ds=$('dotSize')?+$('dotSize').value:4;
+  const showLines=(type==='cross'||type==='crossdot')?len:0;
+  const showDot=(type==='dot'||type==='crossdot'||type==='circle')?ds:0;
+  const ring=type==='circle'?`#cross{border:${thick}px solid ${c};border-radius:50%;${ol}}`:'';
+  st.textContent=ring+`#cross::before{left:${sz/2-thick/2}px;top:${sz/2-gap-showLines}px;width:${thick}px;height:${showLines}px;background:${c};${ol}}#cross::after{top:${sz/2-thick/2}px;left:${sz/2-gap-showLines}px;height:${thick}px;width:${showLines}px;background:${c};${ol}}#cross .dot{left:${sz/2-showDot/2}px;top:${sz/2-showDot/2}px;width:${showDot}px;height:${showDot}px;background:${c}}`;
+  document.head.appendChild(st);
+  $('tsizeVal').textContent=(+$('tsize').value).toFixed(2)+'×';
+  const dpi=+$('dpi').value||800,eff=(+sensEl.value)*dpi;
+  $('cm360').textContent='≈ '+(360/(eff*0.022)*2.54).toFixed(1)+' cm/360';
+  ['dur','tsize','chColor','chSize','dpi','sound','hitmark','fov','sensX','sensY','chGap','chOp','chOutline','theme','adaptive','vol','cb','chType','chThick','chLen','dotSize'].forEach(id=>{
+    const el=$(id);localStorage.setItem('ra_'+id,el.type==='checkbox'?el.checked:el.value)});
+  $('fovVal').textContent=$('fov').value+'°';adaptiveOn=$('adaptive').checked;document.querySelectorAll('.target.bad').forEach(e=>e.classList.toggle('diamond',$('cb').checked));if(typeof updateStart==='function')updateStart();
+  const th=$('theme').value;
+  arena.style.background=th==='dark'?'#0a0a0a':th==='solid'?'#123a6b':th==='light'?'#dfe9f5':'';
+  $('cross').style.opacity=$('chOp').value;
+}
+['dur','tsize','chColor','chSize','dpi','sound','hitmark','fov','sensX','sensY','chGap','chOp','chOutline','theme','adaptive','vol','cb','chType','chThick','chLen','dotSize'].forEach(id=>{
+  const el=$(id),v=localStorage.getItem('ra_'+id);
+  if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v}
+  el.oninput=el.onchange=applySettings});
+sensEl.addEventListener('input',applySettings);
+function drawChart(){
+  const cv=$('chart'),ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+  const hist=JSON.parse(localStorage.getItem('reflexArenaHist_'+mode)||'[]');
+  ctx.fillStyle='#4db2ff';ctx.font='13px system-ui';
+  ctx.fillText(L()[mode]+' — '+hist.length,10,18);
+  if(hist.length<2)return;
+  const max=Math.max(...hist)*1.1;
+  ctx.strokeStyle='#1e90ff';ctx.lineWidth=2;ctx.beginPath();
+  hist.forEach((v,i)=>{const x=20+i*(cv.width-40)/(hist.length-1),y=cv.height-14-(v/max)*(cv.height-44);
+    i?ctx.lineTo(x,y):ctx.moveTo(x,y);ctx.fillRect(x-2,y-2,4,4)});
+  ctx.stroke();
+  ctx.fillStyle='#fff';ctx.fillText(L().best+' '+Math.max(...hist),cv.width-90,18);
+}
+(function(){const move=(el,to)=>{if(el)to.appendChild(el.closest('label')||el)};
+  move($('sens'),$('sensGroup'));move($('ads'),$('sensGroup'));
+  move($('game'),$('sensGroup'));move($('gsens'),$('sensGroup'));move($('dpi'),$('sensGroup'));
+  move($('sensX'),$('sensGroup'));move($('fov'),$('crossGroup'));
+  move($('chColor'),$('crossGroup'));move($('chGap'),$('crossGroup'));move($('theme'),$('crossGroup'));
+  move($('lang'),$('crossGroup'));move($('name'),$('crossGroup'));
+  $('gearBtn').onclick=()=>$('panel').classList.toggle('open')})();
+if(localStorage.getItem('raGuideSeen'))$('guide').style.display='none';
+$('guideClose').onclick=()=>{localStorage.setItem('raGuideSeen','1');$('guide').style.display='none'};
+(function(){const T=(x,y,r,c='#1e90ff')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#fff" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${r*0.35}" fill="#fff"/>`;
+  const X=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#c00" stroke="#ffb3b3" stroke-width="3"/><text x="${x}" y="${y+6}" text-anchor="middle" fill="#fff" font-size="16" font-weight="bold">✕</text>`;
+  const CH=(x,y)=>`<g stroke="#7cfc00" stroke-width="2"><line x1="${x-10}" y1="${y}" x2="${x+10}" y2="${y}"/><line x1="${x}" y1="${y-10}" x2="${x}" y2="${y+10}"/></g>`;
+  const gridLines=Array.from({length:4},(_,i)=>`<line x1="${40+i*53}" y1="8" x2="${40+i*53}" y2="78" stroke="rgba(77,178,255,.35)"/><line x1="40" y1="${8+i*23}" x2="200" y2="${8+i*23}" stroke="rgba(77,178,255,.35)"/>`).join('');
+  const P={
+   grid:`${T(60,30,15)}${T(130,55,15)}${T(185,25,15)}${X(95,62,12)}${CH(120,40)}`,
+   nine:`${gridLines}${T(66,20,11)}${T(146,43,11)}${T(93,66,11)}${CH(120,43)}`,
+   six:`${T(150,32,9)}${CH(70,58)}<line x1="78" y1="52" x2="140" y2="36" stroke="#ffd54d" stroke-dasharray="4 4"/>`,
+   track:`<path d="M25 60 Q80 10 130 45 T215 30" fill="none" stroke="#ffd54d" stroke-dasharray="5 5"/>${T(130,45,14)}${CH(130,45)}`,
+   strafe:`<line x1="25" y1="43" x2="215" y2="43" stroke="#ffd54d" stroke-dasharray="5 5"/><text x="30" y="36" fill="#ffd54d" font-size="15">◀</text><text x="200" y="36" fill="#ffd54d" font-size="15">▶</text>${T(120,43,14)}${CH(120,43)}`,
+   switch:`${T(55,43,11)}${T(185,43,11)}<path d="M72 35 Q120 5 168 35" fill="none" stroke="#ffd54d" stroke-width="2"/><text x="114" y="18" fill="#ffd54d" font-size="15">▶</text>${CH(55,43)}`,
+   react:`<rect x="25" y="14" width="85" height="58" rx="10" fill="#7a1f1f"/><rect x="130" y="14" width="85" height="58" rx="10" fill="#1e7a34"/><text x="67" y="50" text-anchor="middle" fill="#fff" font-size="20">…</text><text x="172" y="50" text-anchor="middle" fill="#fff" font-size="15" font-weight="bold">CLICK!</text>`};
+  document.querySelectorAll('.mode').forEach(b=>{
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 240 86');svg.setAttribute('class','preview');
+    svg.innerHTML=P[b.dataset.m]||'';b.prepend(svg)})})();
+function refreshHomeStats(){const el=$('homeStats');if(!el)return;
+  const days=JSON.parse(localStorage.getItem('reflexArenaDays')||'[]');
+  let streak=0;const d=new Date();
+  if(!days.includes(d.toDateString()))d.setDate(d.getDate()-1);
+  while(days.includes(d.toDateString())){streak++;d.setDate(d.getDate()-1)}
+  const modes=['grid','nine','six','track','strafe','switch','react'];
+  const played=modes.filter(m=>+localStorage.getItem('reflexArenaBest_'+m)>0);
+  const weak=modes.filter(m=>!played.includes(m))[0]||modes.slice().sort((a,b)=>(+localStorage.getItem('reflexArenaBest_'+a)||0)-(+localStorage.getItem('reflexArenaBest_'+b)||0))[0];
+  el.innerHTML=(streak?('🔥 '+L().streak+' '+streak+' '+L().days+' · '):'')+L().recommend+': <b style="color:#ffd54d">'+L()[weak]+'</b>'}
+function refreshCardBest(){document.querySelectorAll('.mode').forEach(b=>{
+  let el=b.querySelector('.cardBest');
+  if(!el){el=document.createElement('div');el.className='cardBest';el.style.cssText='margin-top:8px;font-size:13px;color:#ffd54d';b.appendChild(el)}
+  const best=+localStorage.getItem('reflexArenaBest_'+b.dataset.m)||0;
+  el.textContent=best?('★ '+L().best+' '+best):''})}
+(function(){const panel=$('panel');if(!panel)return;
+  const rows=[...panel.querySelectorAll('label,button,input,select,div')];
+  const rowOf=el=>{let n=el;while(n&&n.parentElement&&n.parentElement.id!=='panel'
+    &&!n.parentElement.classList.contains('cols')&&n.parentElement.id!=='settings'
+    &&!n.parentElement.classList.contains('group'))n=n.parentElement;return n};
+  const assign={dur:0,tsize:0,adaptive:0,zen:0,diffEasy:0,playlistBtn:0,
+    gamePreset:1,gsens:1,dpi:1,sensX:1,sens:1,ads:1,
+    chColor:2,chGap:2,theme:2,skin:2,chCode:2,fov:2,chType:2,chThick:2,dotSize:2,
+    sound:3,hitmark:3,vol:3,bgm:3,voice:3,cb:3,exportBtn:3};
+  const titles=['hTrain','hSens','hCross','hMore'];
+  const cols=document.createElement('div');cols.className='cols';
+  const groups=titles.map(id=>{const g=document.createElement('div');g.className='group';
+    const h=document.getElementById(id)||document.createElement('h3');h.id=id;h.style.display='';g.appendChild(h);cols.appendChild(g);return g});
+  const used=new Set();
+  Object.entries(assign).forEach(([id,gi])=>{const el=document.getElementById(id);
+    if(!el)return;const row=rowOf(el);if(!row||used.has(row))return;
+    used.add(row);groups[gi].appendChild(row)});
+  // shortcuts + leftovers to last group
+  const keys=document.getElementById('lKeys');if(keys)groups[3].appendChild(rowOf(keys));
+  panel.innerHTML='';panel.appendChild(cols);
+  const head=document.querySelector('header');
+  ['lang','name'].forEach(id=>{const el=document.getElementById(id);
+    if(el&&head){el.style.maxWidth='150px';head.appendChild(el)}})})();
+applySettings();drawChart();applyLang();refreshCardBest();refreshHomeStats();
+(function(){if(localStorage.getItem('reflexArenaWizard'))return;
+  const steps=[['🎯','wiz1T','wiz1'],['🖱️','wiz2T','wiz2'],['⚙️','wiz3T','wiz3'],['🏆','wiz4T','wiz4']];
+  let i=0;const show=()=>{const st=steps[i];
+    $('wizIcon').textContent=st[0];$('wizTitle').textContent=L()[st[1]];
+    $('wizText').textContent=L()[st[2]];$('wizStep').textContent=(i+1)+' / '+steps.length;
+    $('wizNext').textContent=i===steps.length-1?L().wizStart:L().wizNext;
+    $('wizSkip').textContent=L().wizSkip;$('wizard').style.display='grid'};
+  const done=()=>{localStorage.setItem('reflexArenaWizard','1');$('wizard').style.display='none'};
+  $('wizNext').onclick=()=>{i++;i>=steps.length?done():show()};
+  $('wizSkip').onclick=done;show()})();
+$('skin').value=localStorage.getItem('reflexArenaSkin')||'';
+document.body.classList.add(...($('skin').value?[$('skin').value]:[]));
+$('skin').onchange=()=>{document.body.classList.remove('skin-gold','skin-neon','skin-rose');
+  if($('skin').value)document.body.classList.add($('skin').value);
+  localStorage.setItem('reflexArenaSkin',$('skin').value)};
+function parseChallenge(){const m=location.hash.match(/challenge=(\w+):(\d+)/);
+  return m?{mode:m[1],score:+m[2]}:null}
+function refreshChallenge(){const ch=parseChallenge();const el=$('challengeBanner');
+  const valid=ch&&document.querySelector(`.mode[data-m="${ch.mode}"]`);
+  if(!valid){el.style.display='none';el.classList.remove('show');return}
+  el.textContent='⚔ '+L().challengeBanner+': '+L()[ch.mode]+' · '+ch.score+' '+L().pts;
+  el.style.display='block';el.classList.add('show');el.style.cursor='pointer';
+  el.onclick=()=>{document.querySelector(`.mode[data-m="${ch.mode}"]`).click();
+    $('msg').textContent=L().beatScore+': '+ch.score}}
+window.addEventListener('hashchange',refreshChallenge);
+refreshChallenge();
+(function(){const modes=['grid','nine','six','track','strafe','switch','react'];
+  const seed=[...new Date().toDateString()].reduce((a,c)=>a+c.charCodeAt(0),0);
+  const m=modes[seed%7],goal=1200+(seed%5)*400;
+  const done=localStorage.getItem('reflexArenaDaily')===new Date().toDateString();
+  $('daily').innerHTML='<button id="dailyBtn" style="width:100%;padding:16px;font-size:17px;border-radius:16px;background:linear-gradient(120deg,#3a2a00,#0d3566);border:2px solid #ffd54d">'
+    +'📅 '+L().daily+': '+L()[m]+' · '+goal+' '+L().pts+(done?' ✓':'')+'</button>';
+  $('dailyBtn').onclick=()=>{localStorage.setItem('reflexArenaDailyGoal',goal);
+    document.querySelector(`.mode[data-m="${m}"]`).click()}})();
+let bgmTimer=null,bgmStep=0;
+function bgmNote(){if(!$('bgm').checked)return;
+  const scale=[220,261.6,329.6,392,329.6,261.6,293.7,246.9];
+  const f=scale[bgmStep++%scale.length];
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(.06*(+$('vol').value),AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.45);
+    o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.5)}catch(e){}}
+$('bgm').onchange=()=>{clearInterval(bgmTimer);
+  if($('bgm').checked){bgmNote();bgmTimer=setInterval(bgmNote,480)}
+  saveSettings()};
+let gpPrev=false;
+setInterval(()=>{const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected);
+  if(!gp||!playing)return;
+  const dx=gp.axes[2]||0,dy=gp.axes[3]||0,dz=0.15;
+  if(Math.abs(dx)>dz||Math.abs(dy)>dz){const m=(+sensEl.value)*14;
+    cx=Math.max(0,Math.min(arena.clientWidth,cx+dx*m));cy=Math.max(0,Math.min(arena.clientHeight,cy+dy*m));placeCross()}
+  const rt=gp.buttons[7]&&gp.buttons[7].pressed;
+  if(rt&&!gpPrev)shoot();gpPrev=!!rt},16);
+</script>
+</body></html>
